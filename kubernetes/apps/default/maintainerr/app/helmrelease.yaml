@@ -27,7 +27,7 @@ spec:
           app:
             image:
               repository: ghcr.io/maintainerr/maintainerr
-              tag: 3.17.1@sha256:95e429451ea45380430d260450ab301eed9ce91fbcba5f94cf8507bd0bac0d08
+              tag: 3.34.0@sha256:89dc965ed21a531b30580219ba3b9903bcc201427f8abf2efc5ff2b2ffec4e2f
             env:
               TZ: ${TIMEZONE}
             probes:
