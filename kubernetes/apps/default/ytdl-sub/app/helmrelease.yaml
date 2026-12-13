@@ -40,7 +40,7 @@ spec:
           app:
             image:
               repository: ghcr.io/jmbannon/ytdl-sub
-              tag: 2026.06.23@sha256:abbdc71622aa5485c379de0f2ce6cfcc891fdc595c47fe68c805db5d26be89f9
+              tag: 2026.12.10@sha256:61ddb90290477a0999bf74918c08394148d73173d280e8320387d11f604deecd
             command:
               - /bin/bash
               - -c
