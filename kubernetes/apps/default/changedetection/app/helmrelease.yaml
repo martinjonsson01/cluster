@@ -17,7 +17,7 @@ spec:
           main:
             image:
               repository: ghcr.io/dgtlmoon/changedetection.io
-              tag: "0.51.4@sha256:99cf11f04b5d1f1300b5b68f17dc22e76bdb5d6695d7e6590d2df92eca8fb339"
+              tag: "0.71.4@sha256:444db9ddda32fbec09b1026d3f9664367209fa1376b7e4f6cb11660fff45eb05"
             env:
               TZ: ${TIMEZONE}
               PORT: &port 5000
