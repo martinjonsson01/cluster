@@ -93,7 +93,7 @@ spec:
             dependsOn: app
             image:
               repository: docker.io/everythingsmarthome/everything-presence-mmwave-configurator
-              tag: 1.2.2@sha256:866f2fc495d42da2adfde079c31e5830bd69f5c574b6efaafc87a830412d9fd5
+              tag: 2.2.9@sha256:bdd899fb8ff066a02ece9fd5b997b1fbaeb4b62a7e2e839e6e84b719663cb7c2
             env:
               TZ: ${TIMEZONE}
               HA_URL: http://127.0.0.1:8123
