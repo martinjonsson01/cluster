@@ -20,10 +20,10 @@ The software I run in my home cluster.
     <th>Supporting Services</th>
   </tr>
   <tr>
-    <td rowspan="103"></td>
+    <td rowspan="105"></td>
     <td><code>HelmRelease</code></td>
     <td><a href="kubernetes/apps/default/actual/app/helmrelease.yaml">actual</a></td>
-    <td rowspan="103"></td>
+    <td rowspan="105"></td>
   </tr>
   <tr>
     <td><code>HelmRelease</code></td>
@@ -132,6 +132,10 @@ The software I run in my home cluster.
   <tr>
     <td><code>HelmRelease</code></td>
     <td><a href="kubernetes/apps/default/grist/app/helmrelease.yaml">grist</a></td>
+  </tr>
+  <tr>
+    <td><code>HelmRelease</code></td>
+    <td><a href="kubernetes/apps/default/happier/app/helmrelease.yaml">happier</a></td>
   </tr>
   <tr>
     <td><code>HelmRelease</code></td>
@@ -384,6 +388,10 @@ The software I run in my home cluster.
   <tr>
     <td><code>HelmRelease</code></td>
     <td><a href="kubernetes/apps/observability/tailing-sidecar-operator/app/helmrelease.yaml">tailing-sidecar-operator</a></td>
+  </tr>
+  <tr>
+    <td><code>HelmRelease</code></td>
+    <td><a href="kubernetes/apps/network/tailscale/app/helmrelease.yaml">tailscale</a></td>
   </tr>
   <tr>
     <td><code>HelmRelease</code></td>

@@ -47,3 +47,4 @@ resources:
   - ./ytdl-sub/ks.yaml
   - ./zulip/ks.yaml
   - ./matrix/ks.yaml
+  - ./happier/ks.yaml
