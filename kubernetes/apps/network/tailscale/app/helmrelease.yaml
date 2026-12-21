@@ -1,0 +1,126 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# Lets tailnet devices reach the apps under the same names as at home. It
+# routes the two gateways into the tailnet and answers DNS for the domain.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tailscale
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  values:
+    controllers:
+      tailscale:
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          tailscale:
+            image:
+              repository: docker.io/tailscale/tailscale
+              tag: v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
+            env:
+              TS_HOSTNAME: cluster
+              # The addresses of envoy-external and envoy-internal.
+              TS_ROUTES: 192.168.0.125/32,192.168.0.126/32
+              TS_USERSPACE: "true"
+              TS_ACCEPT_DNS: "false"
+              # Holds the identity of this node. The auth key is used only
+              # while the secret is empty.
+              TS_KUBE_SECRET: &state tailscale-state
+              TS_AUTH_ONCE: "true"
+              TS_ENABLE_HEALTH_CHECK: "true"
+            envFrom:
+              - secretRef:
+                  name: tailscale-secret
+            probes:
+              liveness:
+                enabled: false
+              startup:
+                enabled: false
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: 9002
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+              runAsNonRoot: true
+              runAsUser: 1000
+              runAsGroup: 1000
+            resources: &resources
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+          # Tailscale passes what arrives at its own address on to the same
+          # port here.
+          dns:
+            image:
+              repository: docker.io/coredns/coredns
+              tag: 1.15.0@sha256:0a9d8c8ddf34347eb59aad9a8784f0710de88d6d112726d11d271f9bc6daca26
+            args: [-conf, /etc/coredns/Corefile]
+            probes:
+              liveness:
+                enabled: false
+              startup:
+                enabled: false
+              readiness:
+                enabled: false
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+                add: [NET_BIND_SERVICE]
+            resources: *resources
+        serviceAccount:
+          identifier: tailscale
+        pod:
+          automountServiceAccountToken: true
+    serviceAccount:
+      tailscale: {}
+    rbac:
+      roles:
+        tailscale:
+          type: Role
+          rules:
+            - apiGroups: [""]
+              resources: [secrets]
+              verbs: [create]
+            - apiGroups: [""]
+              resources: [secrets]
+              resourceNames: [*state]
+              verbs: [get, update, patch]
+      bindings:
+        tailscale:
+          type: RoleBinding
+          roleRef:
+            identifier: tailscale
+          subjects:
+            - identifier: tailscale
+    persistence:
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          tailscale:
+            tailscale:
+              - path: /tmp
+      dns:
+        type: configMap
+        name: tailscale-dns
+        advancedMounts:
+          tailscale:
+            dns:
+              - path: /etc/coredns
+                readOnly: true

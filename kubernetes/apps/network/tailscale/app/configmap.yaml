@@ -1,0 +1,21 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tailscale-dns
+data:
+  # The router knows the home address of every app. Tailnet devices ask it
+  # through this node instead of getting a route to it, because many other
+  # networks have a router at the same address.
+  Corefile: |
+    ${SECRET_DOMAIN}:53 {
+      bind 127.0.0.1
+      # Some apps also have public IPv6 addresses, which lead through
+      # Cloudflare instead of home.
+      template IN AAAA . {
+        rcode NOERROR
+      }
+      forward . 192.168.0.1
+      cache 60
+      errors
+    }
