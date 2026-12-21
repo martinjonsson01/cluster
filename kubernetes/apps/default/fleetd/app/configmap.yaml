@@ -1,0 +1,19 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fleetd-ssh
+data:
+  config: |
+    Host femto
+      HostName 192.168.0.226
+    Host *
+      User fleet-scheduler
+      IdentityFile /ssh/key
+      IdentitiesOnly yes
+      BatchMode yes
+      ConnectTimeout 5
+      HostKeyAlias %n
+      UserKnownHostsFile /ssh/known_hosts
+  known_hosts: |
+    femto ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKIGvF/OMZoLta0sLEf8gTRUbKob+rVh0OR8UU06Gnsb

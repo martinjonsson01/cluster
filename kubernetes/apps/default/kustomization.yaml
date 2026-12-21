@@ -48,3 +48,4 @@ resources:
   - ./zulip/ks.yaml
   - ./matrix/ks.yaml
   - ./happier/ks.yaml
+  - ./fleetd/ks.yaml
