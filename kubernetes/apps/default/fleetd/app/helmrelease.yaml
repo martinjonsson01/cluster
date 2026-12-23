@@ -23,7 +23,7 @@ spec:
           app:
             image:
               repository: git.${SECRET_DOMAIN}/martin/fleetd
-              tag: "60db84b"
+              tag: 60db84b@sha256:30e966361d4588e5223a78ebffd241ff799b236dea98fc8745e80b1fc09a538e
             args:
               - --listen
               - tcp:0.0.0.0:8791
