@@ -15,6 +15,8 @@ spec:
   values:
     controllers:
       fleetd:
+        annotations:
+          reloader.stakater.com/auto: "true"
         # Two schedulers would promise the same cores twice.
         strategy: Recreate
         containers:
