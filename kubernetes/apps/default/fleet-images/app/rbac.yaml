@@ -1,0 +1,32 @@
+---
+# Whoever can upload packages can change what Flux applies from there, so this
+# account can only write ConfigMaps.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fleet-images
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: fleet-images
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [fleet-images]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: fleet-images
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: fleet-images
+subjects:
+  - kind: ServiceAccount
+    name: fleet-images

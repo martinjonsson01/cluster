@@ -12,6 +12,16 @@ spec:
     kind: OCIRepository
     name: app-template
     namespace: flux-system
+  upgrade:
+    remediation:
+      # Goes back to the last release when the new pod doesn't become ready.
+      remediateLastFailure: true
+      strategy: rollback
+  valuesFrom:
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleetd
+      targetPath: controllers.fleetd.containers.app.image.tag
   values:
     controllers:
       fleetd:
@@ -23,7 +33,6 @@ spec:
           app:
             image:
               repository: git.${SECRET_DOMAIN}/martin/fleetd
-              tag: 60db84b@sha256:30e966361d4588e5223a78ebffd241ff799b236dea98fc8745e80b1fc09a538e
             args:
               - --listen
               - tcp:0.0.0.0:8791

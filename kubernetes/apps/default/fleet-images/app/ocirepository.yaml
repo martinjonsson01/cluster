@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.toolkit.fluxcd.io/ocirepository_v1.json
+# The Fleet repository's CI uploads this package after every push that changes
+# an image. It holds the ConfigMap fleet-images.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: fleet-images
+spec:
+  interval: 1m
+  url: oci://git.${SECRET_DOMAIN}/martin/fleet-deploy
+  ref:
+    tag: latest
+  secretRef:
+    # Reads every package of the same Forgejo account.
+    name: feed-monitor-registry
