@@ -106,7 +106,7 @@ spec:
           - path: /data
       docker-lib:
         type: emptyDir
-        sizeLimit: 8Gi
+        sizeLimit: 20Gi
         advancedMounts:
           forgejo-runner:
             dind:
