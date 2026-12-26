@@ -20,14 +20,15 @@ spec:
         - alert: FluxReconciliationFailure
           annotations:
             description:
-              "{{ $labels.kind }} {{ $labels.namespace }}/{{ $labels.name }} reconciliation has been failing
-              for more than ten minutes."
-            summary: Flux reconciliation failure.
+              "{{ $labels.customresource_kind }} {{ $labels.exported_namespace }}/{{ $labels.name }} has not been
+              ready for 15 minutes. It failed, was rolled back or is stuck."
+            summary: "{{ $labels.customresource_kind }} {{ $labels.name }} is not ready."
+          # Grouped, so that a retry, which changes the ready label, does not
+          # start the 15 minutes again.
           expr: |
-            max(gotk_reconcile_condition{status="False",type="Ready"}) by (namespace, name, kind)
-              +
-            on(namespace, name, kind) (max(gotk_reconcile_condition{status="Deleted"})
-              by (namespace, name, kind)) * 2 == 1
+            max by (customresource_kind, exported_namespace, name) (
+              gotk_resource_info{ready!="True", suspended!="true"}
+            )
           for: 15m
           labels:
             severity: critical
