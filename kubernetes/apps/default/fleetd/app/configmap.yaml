@@ -8,6 +8,11 @@ data:
     Host femto
       HostName 192.168.0.226
       HostKeyAlias femto
+    # Through the Tailscale pod, because Idea is often away from home.
+    Host idea
+      HostName tailscale.network.svc.cluster.local
+      Port 2222
+      HostKeyAlias idea
     Host *
       User fleet-scheduler
       IdentityFile /ssh/key
@@ -17,3 +22,4 @@ data:
       UserKnownHostsFile /ssh/known_hosts
   known_hosts: |
     femto ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKIGvF/OMZoLta0sLEf8gTRUbKob+rVh0OR8UU06Gnsb
+    idea ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDvI0T+vzgmEmwLtbxitoLOD2cFyz3SNSa19vk8gUCX+

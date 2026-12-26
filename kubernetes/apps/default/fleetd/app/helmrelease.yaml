@@ -33,6 +33,8 @@ spec:
               - ssh -F /ssh/config
               - --host
               - femto
+              - --host
+              - idea
             probes:
               liveness: &probe
                 enabled: true
