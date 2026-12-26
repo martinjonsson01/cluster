@@ -19,6 +19,9 @@ data:
       IdentitiesOnly yes
       BatchMode yes
       ConnectTimeout 5
+      # fleetd learns from the end of a connection that a host is gone.
+      ServerAliveInterval 15
+      ServerAliveCountMax 2
       UserKnownHostsFile /ssh/known_hosts
   known_hosts: |
     femto ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKIGvF/OMZoLta0sLEf8gTRUbKob+rVh0OR8UU06Gnsb
