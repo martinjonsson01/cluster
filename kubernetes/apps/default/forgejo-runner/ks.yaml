@@ -21,6 +21,8 @@ spec:
   postBuild:
     substitute:
       APP: *app
+      # renovate: datasource=docker depName=nixos/nix
+      NIX_VERSION: 2.36.1
   dependsOn:
     - name: forgejo
       namespace: flux-system
