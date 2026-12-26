@@ -7,3 +7,12 @@ resources:
   - ./ocirepository.yaml
   - ./helmrelease.yaml
   - ./httproute.yaml
+configMapGenerator:
+  - name: forgejo-live-refresh
+    files:
+      - ./resources/footer.tmpl
+      - ./resources/live-refresh.js
+generatorOptions:
+  disableNameSuffixHash: true
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled

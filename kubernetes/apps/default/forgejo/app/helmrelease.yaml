@@ -28,7 +28,23 @@ spec:
       enabled: true
       create: false
       claimName: forgejo
+    extraVolumes:
+      - name: live-refresh
+        configMap:
+          name: forgejo-live-refresh
+    # The chart sets the custom directory to /data/gitea.
+    extraContainerVolumeMounts:
+      - name: live-refresh
+        mountPath: /data/gitea/templates/custom/footer.tmpl
+        subPath: footer.tmpl
+        readOnly: true
+      - name: live-refresh
+        mountPath: /data/gitea/public/assets/live-refresh.js
+        subPath: live-refresh.js
+        readOnly: true
     gitea:
+      podAnnotations:
+        configmap.reloader.stakater.com/reload: forgejo-live-refresh
       admin:
         existingSecret: forgejo-admin
         email: forgejo@${SECRET_DOMAIN}
