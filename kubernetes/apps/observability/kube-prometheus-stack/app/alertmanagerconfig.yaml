@@ -72,6 +72,11 @@ spec:
           - name: alertname
             value: Paperless(DocumentIntegrityIssue|SanityCheck(JobFailed|Stale|Missing))
             matchType: =~
+      - receiver: email
+        matchers:
+          - name: alertname
+            value: Fleet(HostBroken|DiskNearlyFull|SchedulerSilent)
+            matchType: =~
   inhibitRules:
     - equal: ["alertname", "namespace"]
       sourceMatch:

@@ -1,0 +1,48 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: fleetd
+spec:
+  groups:
+    - name: fleet.rules
+      rules:
+        # A host that sleeps or is away is not broken and reports no disk.
+        - alert: FleetHostBroken
+          annotations:
+            summary: Fleet on {{ $labels.host }} does not answer, although the host is awake.
+          expr: max by (host) (fleet_host_broken) == 1
+          for: 15m
+          labels:
+            severity: warning
+        - alert: FleetDiskNearlyFull
+          annotations:
+            summary: Less than 25 GiB is free for Fleet on {{ $labels.host }}.
+          expr: min by (host) (fleet_disk_free_bytes) < 25 * 1024 * 1024 * 1024
+          for: 30m
+          labels:
+            severity: warning
+        - alert: FleetSchedulerSilent
+          annotations:
+            summary: Prometheus gets no numbers from fleetd.
+          expr: absent(fleet_host_online)
+          for: 30m
+          labels:
+            severity: warning
+    - name: fleet-roam
+      rules:
+        - alert: FleetRoamBackupOld
+          expr: fleet_roam_backup_age_seconds > 3600
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: The backup of Pi Roam on {{ $labels.host }} has not had everything for over an hour.
+        - alert: FleetRoamCheckFailed
+          expr: fleet_roam_check_failed == 1
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: The last check of Pi Roam's backup on {{ $labels.host }} was not good.
