@@ -6,7 +6,7 @@ metadata:
   name: immich-db
 spec:
   instances: 2
-  imageName: ghcr.io/tensorchord/cloudnative-vectorchord:17.5-0.3.0
+  imageName: ghcr.io/tensorchord/cloudnative-vectorchord:17.11-1.1.1
   enableSuperuserAccess: true
   bootstrap:
     initdb:
