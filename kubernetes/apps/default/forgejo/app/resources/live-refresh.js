@@ -14,12 +14,17 @@
   let polling = false;
   let seen; // the last fetched page, as the server sent it
   let initialState;
+  let linkedPushCount;
 
   const hint = document.createElement('div');
   hint.className = 'ui warning message tw-text-center';
   hint.setAttribute('role', 'status');
   hint.innerHTML = 'State changed, <button type="button" class="ui mini button">reload</button>';
   hint.querySelector('button').addEventListener('click', () => location.reload());
+
+  const reviewLink = document.createElement('a');
+  reviewLink.className = 'ui small basic button tw-mb-4';
+  reviewLink.textContent = 'Changes since your last review';
 
   // Items without an id, such as commit lists, get one from the item before them.
   function timelineItems(doc) {
@@ -111,6 +116,28 @@
     root.style.overflowAnchor = '';
   }
 
+  // Links the commit of the user's last review to the head commit. This also works after a force-push.
+  async function updateReviewLink(doc) {
+    const repo = location.pathname.match(/^(.+)\/pulls\/\d+$/)?.[1];
+    const pushes = pushCount(doc);
+    if (!repo || pushes === linkedPushCount) return;
+    linkedPushCount = pushes;
+    let range;
+    try {
+      const response = await fetch(`${location.pathname}/commits/list`, {signal: AbortSignal.timeout(30_000)});
+      const {commits, last_review_commit_sha: reviewed} = await response.json();
+      const head = commits[0].id;
+      if (reviewed && reviewed !== head) range = `${reviewed}..${head}`;
+    } catch {
+      // Without the list there is no link.
+    }
+    reviewLink.href = `${repo}/compare/${range}`;
+    keepScrollPosition(() => {
+      if (range) document.querySelector('.issue-title-header')?.after(reviewLink);
+      else reviewLink.remove();
+    });
+  }
+
   function refresh(doc) {
     timelineItems(document);
     timelineItems(doc);
@@ -121,6 +148,8 @@
       else if (!hint.isConnected) marker.after(hint);
     });
     seen = doc;
+
+    updateReviewLink(doc);
   }
 
   // Returns null after a temporary error. Throws on a sign-in redirect or a missing page.
