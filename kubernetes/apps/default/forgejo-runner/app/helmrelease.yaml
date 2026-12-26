@@ -39,6 +39,15 @@ spec:
                     name: forgejo-runner
                     key: RUNNER_SECRET
 
+          # Docker could fill a volume from the image too, but it fails when two
+          # runs are the first to use the volume.
+          fill-nix:
+            image:
+              repository: nixos/nix
+              tag: ${NIX_VERSION}
+            # After a reboot of the node, the pod still has the old store.
+            command: [sh, -c, rm -rf /nix-store/nix && cp -a /nix /nix-store/]
+
         containers:
           runner:
             image:
@@ -104,6 +113,12 @@ spec:
               enabled: true
             container:
               docker_host: tcp://127.0.0.1:2375
+              # Every run finds the store paths of the earlier ones. Nothing may
+              # collect garbage in it, because Nix doesn't see which paths
+              # another container uses.
+              options: --volume /nix-store/nix:/nix
+              valid_volumes:
+                - /nix-store/nix
 
     persistence:
       data:
@@ -117,6 +132,16 @@ spec:
           forgejo-runner:
             dind:
               - path: /var/lib/docker
+      # A pod that reaches the limit is replaced by one with a new store.
+      nix-store:
+        type: emptyDir
+        sizeLimit: 150Gi
+        advancedMounts:
+          forgejo-runner:
+            fill-nix:
+              - path: /nix-store
+            dind:
+              - path: /nix-store
       config:
         type: configMap
         name: forgejo-runner-config
