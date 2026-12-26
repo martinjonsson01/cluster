@@ -14,7 +14,7 @@
   let polling = false;
   let seen; // the last fetched page, as the server sent it
   let initialState;
-  let linkedPushCount;
+  let linkedItems;
 
   const hint = document.createElement('div');
   hint.className = 'ui warning message tw-text-center';
@@ -116,20 +116,47 @@
     root.style.overflowAnchor = '';
   }
 
+  // A review on the page of one commit names that commit, although the user saw the pull request with a
+  // later head. This returns that head, or the named commit if it is not clear that the head contains it.
+  async function reviewedHead(repo, items, commits, reviewed) {
+    const user = document.querySelector('.comment.form .timeline-avatar')?.getAttribute('href');
+    const review = items.findLastIndex((el) => el.matches('.timeline-item-group') &&
+      el.querySelector('.timeline-avatar')?.getAttribute('href') === user &&
+      el.querySelector('.badge :is(.octicon-check, .octicon-comment, .octicon-diff)'));
+    if (review < 0) return reviewed;
+    const commitOf = (link) => link?.getAttribute('href').split('/').pop().split('..')[0];
+    const firstPushed = (el) => commitOf(el.querySelector('.singular-commit .shabox a'));
+    let chain = commits.map(({id}) => id);
+    const push = items.slice(review).find((el) => el.querySelector('.forced-push') || el.matches('.commits-list'));
+    if (push) {
+      const replaced = commitOf(push.querySelector('.compare a'));
+      const response = await fetch(`${repo}/commits/commit/${replaced ?? firstPushed(push)}`, {signal: AbortSignal.timeout(30_000)});
+      const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+      chain = [...doc.querySelectorAll('#commits-table .sha a')].map(commitOf);
+      if (!replaced) chain.shift();
+    }
+    const position = chain.indexOf(reviewed);
+    // The named commit was the head itself if the one after it came with a later push.
+    const wasHead = items.some((el) => el.matches('.commits-list') && firstPushed(el) === chain[position - 1]);
+    return position > 0 && !wasHead ? chain[0] : reviewed;
+  }
+
   // Links the commit of the user's last review to the head commit. This also works after a force-push.
   async function updateReviewLink(doc) {
     const repo = location.pathname.match(/^(.+)\/pulls\/\d+$/)?.[1];
-    const pushes = pushCount(doc);
-    if (!repo || pushes === linkedPushCount) return;
-    linkedPushCount = pushes;
+    const items = timelineItems(doc);
+    const ids = items.map(({id}) => id).join();
+    if (!repo || ids === linkedItems) return;
+    linkedItems = ids;
     let range;
     try {
       const response = await fetch(`${location.pathname}/commits/list`, {signal: AbortSignal.timeout(30_000)});
       const {commits, last_review_commit_sha: reviewed} = await response.json();
       const head = commits[0].id;
-      if (reviewed && reviewed !== head) range = `${reviewed}..${head}`;
+      const start = reviewed && await reviewedHead(repo, items, commits, reviewed);
+      if (start && start !== head) range = `${start}..${head}`;
     } catch {
-      // Without the list there is no link.
+      linkedItems = undefined; // no link until the next poll, which tries again
     }
     reviewLink.href = `${repo}/compare/${range}`;
     keepScrollPosition(() => {
