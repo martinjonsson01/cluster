@@ -1,0 +1,47 @@
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: speech-speed
+spec:
+  backoffLimit: 0
+  # The timeout in the command ends the test first, because Kubernetes deletes the pod and its log at this deadline.
+  activeDeadlineSeconds: 11400
+  # No ttlSecondsAfterFinished: Flux would create a deleted job again.
+  template:
+    spec:
+      restartPolicy: Never
+      priorityClassName: user-low
+      nodeSelector:
+        kubernetes.io/hostname: griffith
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: speech-speed
+          # llama.cpp server-v1.2.0. It also has the ffmpeg and Python that the test needs.
+          image: ghcr.io/ggml-org/llama.cpp@sha256:e3f7294ef852457f7eaebcd34bf021e26a5d3433d5f8f01183787debd3e109ca
+          command: ["timeout", "-k", "30", "3h", "python3", "-u", "-c", "$(SCRIPT)"]
+          env:
+            - name: SCRIPT
+              valueFrom:
+                configMapKeyRef:
+                  name: speech-speed
+                  key: speed.py
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 1Gi
+              ephemeral-storage: 3Gi
+            limits:
+              memory: 8Gi
+              ephemeral-storage: 4Gi
