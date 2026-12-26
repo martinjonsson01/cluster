@@ -63,6 +63,12 @@ spec:
             image:
               repository: docker
               tag: 28-dind
+            # By default, it also listens on the pod's address, where every pod
+            # could use it to become root on the node.
+            args:
+              - dockerd
+              - --host=unix:///var/run/docker.sock
+              - --host=tcp://127.0.0.1:2375
             env:
               DOCKER_TLS_CERTDIR: ""
             securityContext:
