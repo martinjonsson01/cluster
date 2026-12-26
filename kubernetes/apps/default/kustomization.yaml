@@ -49,3 +49,4 @@ resources:
   - ./matrix/ks.yaml
   - ./happier/ks.yaml
   - ./fleetd/ks.yaml
+  - ./fleet-memory/ks.yaml

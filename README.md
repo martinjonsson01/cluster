@@ -20,10 +20,10 @@ The software I run in my home cluster.
     <th>Supporting Services</th>
   </tr>
   <tr>
-    <td rowspan="106"></td>
+    <td rowspan="107"></td>
     <td><code>HelmRelease</code></td>
     <td><a href="kubernetes/apps/default/actual/app/helmrelease.yaml">actual</a></td>
-    <td rowspan="106"></td>
+    <td rowspan="107"></td>
   </tr>
   <tr>
     <td><code>HelmRelease</code></td>
@@ -112,6 +112,10 @@ The software I run in my home cluster.
   <tr>
     <td><code>HelmRelease</code></td>
     <td><a href="kubernetes/apps/default/filebrowser/app/helmrelease.yaml">filebrowser</a></td>
+  </tr>
+  <tr>
+    <td><code>HelmRelease</code></td>
+    <td><a href="kubernetes/apps/default/fleet-memory/app/helmrelease.yaml">fleet-memory</a></td>
   </tr>
   <tr>
     <td><code>HelmRelease</code></td>
