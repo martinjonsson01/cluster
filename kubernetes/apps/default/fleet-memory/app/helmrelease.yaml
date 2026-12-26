@@ -23,7 +23,7 @@ spec:
           app:
             image:
               repository: git.${SECRET_DOMAIN}/martin/fleet-memory
-              tag: 3dffe1d
+              tag: 3dffe1d@sha256:b1a1248313f533512440e384d0871b36df0584405606e7616549b3af4df4ccab
             args:
               - --data
               - /data
