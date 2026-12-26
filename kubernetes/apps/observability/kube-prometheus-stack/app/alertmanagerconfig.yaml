@@ -75,7 +75,7 @@ spec:
       - receiver: email
         matchers:
           - name: alertname
-            value: Fleet(HostBroken|DiskNearlyFull|SchedulerSilent)
+            value: Fleet(HostBroken|DiskNearlyFull|SchedulerSilent|RoamBackupOld|RoamCheckFailed)
             matchType: =~
   inhibitRules:
     - equal: ["alertname", "namespace"]
