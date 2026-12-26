@@ -85,9 +85,10 @@ spec:
             resources:
               requests:
                 cpu: 100m
-                memory: 256Mi
-              limits:
                 memory: 2Gi
+              # The runs count too. Each needs up to 2Gi.
+              limits:
+                memory: 4Gi
 
     defaultPodOptions:
       securityContext:
@@ -103,7 +104,7 @@ spec:
               level: info
             runner:
               file: /data/.runner
-              capacity: 1
+              capacity: 2
               timeout: 3h
               labels:
                 - "docker:docker://data.forgejo.org/oci/node:22-bookworm"
