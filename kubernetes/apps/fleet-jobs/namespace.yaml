@@ -1,0 +1,10 @@
+---
+# fleetd's jobs run here and not beside the user's services, because its account can open a shell in every pod of the
+# namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fleet-jobs
+  labels:
+    # Nix builds in a container need a privileged one.
+    pod-security.kubernetes.io/enforce: privileged
