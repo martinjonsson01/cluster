@@ -63,7 +63,7 @@ spec:
               DOCKER_HOST: tcp://127.0.0.1:2375
             resources:
               requests:
-                cpu: 100m
+                cpu: 10m
                 memory: 128Mi
               limits:
                 memory: 2Gi
@@ -84,7 +84,7 @@ spec:
               privileged: true
             resources:
               requests:
-                cpu: 100m
+                cpu: 10m
                 memory: 2Gi
               # The runs count too. Each needs up to 2Gi, and the virtual
               # machines of Fleet's tests up to 16Gi together.
@@ -92,6 +92,7 @@ spec:
                 memory: 20Gi
 
     defaultPodOptions:
+      priorityClassName: user-low
       # The other nodes have too little memory for virtual machines.
       affinity:
         nodeAffinity:
@@ -127,8 +128,10 @@ spec:
               # Every run finds the store paths of the earlier ones. Nothing may
               # collect garbage in it, because Nix doesn't see which paths
               # another container uses.
-              # Tests of Fleet start virtual machines.
-              options: --volume /nix-store/nix:/nix --device /dev/kvm
+              # Tests of Fleet start virtual machines. The two runs together may
+              # write 180 MB/s, because the disk of the node also holds the
+              # volumes of other pods.
+              options: --volume /nix-store/nix:/nix --device /dev/kvm --device-write-bps /dev/nvme0n1:90mb
               valid_volumes:
                 - /nix-store/nix
 
