@@ -86,11 +86,21 @@ spec:
               requests:
                 cpu: 100m
                 memory: 2Gi
-              # The runs count too. Each needs up to 2Gi.
+              # The runs count too. Each needs up to 2Gi, and the virtual
+              # machines of Fleet's tests up to 16Gi together.
               limits:
-                memory: 4Gi
+                memory: 20Gi
 
     defaultPodOptions:
+      # The other nodes have too little memory for virtual machines.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [griffith, guts]
       securityContext:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
@@ -117,7 +127,8 @@ spec:
               # Every run finds the store paths of the earlier ones. Nothing may
               # collect garbage in it, because Nix doesn't see which paths
               # another container uses.
-              options: --volume /nix-store/nix:/nix
+              # Tests of Fleet start virtual machines.
+              options: --volume /nix-store/nix:/nix --device /dev/kvm
               valid_volumes:
                 - /nix-store/nix
 
