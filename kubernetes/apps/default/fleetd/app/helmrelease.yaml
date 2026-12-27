@@ -44,6 +44,10 @@ spec:
               - femto
               - --host
               - idea
+              # The jobs of the sessions in the cluster, see fleet-sandboxes.
+              - --home
+              - cluster
+              - fleet-home.fleet-sandboxes.svc.cluster.local:8795
               - --node
               - guts
               - --node
