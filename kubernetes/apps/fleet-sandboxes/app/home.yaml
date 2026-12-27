@@ -44,16 +44,15 @@ spec:
             args: [jobs]
             env: &env
               FLEET_HOST: http://fleet-host.fleet-sandboxes.svc.cluster.local:8795
+            # Nothing for liveness: the container ends when one of its programs does.
             probes:
-              liveness: &probe
+              readiness:
                 enabled: true
                 custom: true
                 spec:
-                  tcpSocket:
-                    port: 8795
-                  # It first asks fleet-host for the sessions, which may be on its way too.
-                  failureThreshold: 20
-              readiness: *probe
+                  # A connection to the port of fleetd that says nothing would leave an error in the log.
+                  exec:
+                    command: [test, -S, /run/fleet-jobs/socket]
             securityContext: &security
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
