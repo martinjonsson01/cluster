@@ -13,8 +13,8 @@ spec:
             summary: The volume {{ $labels.persistentvolumeclaim }} is over 80 % full. The comment at the job gc in the HelmRelease of nix-cache says how to free space.
           expr: |-
             max by (persistentvolumeclaim) (
-              kubelet_volume_stats_used_bytes{namespace="default", persistentvolumeclaim=~"nix-cache(-meta)?"}
-              / kubelet_volume_stats_capacity_bytes{namespace="default", persistentvolumeclaim=~"nix-cache(-meta)?"}
+              kubelet_volume_stats_used_bytes{namespace="default", persistentvolumeclaim=~"nix-cache(-metadata)?"}
+              / kubelet_volume_stats_capacity_bytes{namespace="default", persistentvolumeclaim=~"nix-cache(-metadata)?"}
             ) > 0.8
           for: 10m
           labels:

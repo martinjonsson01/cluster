@@ -233,7 +233,7 @@ spec:
             app:
               - path: /data
       meta:
-        existingClaim: nix-cache-meta
+        existingClaim: nix-cache-metadata
         advancedMounts:
           garage:
             app:

@@ -20,7 +20,7 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: nix-cache-meta
+  name: nix-cache-metadata
   labels:
     recurring-job.longhorn.io/source: enabled
     recurring-job-group.longhorn.io/no-backup: enabled
@@ -29,4 +29,6 @@ spec:
   resources:
     requests:
       storage: 2Gi
-  storageClassName: longhorn-cache
+  # longhorn-cache waits for a pod first, and then Longhorn reports no free space to the
+  # scheduler, so the pod never starts.
+  storageClassName: longhorn
