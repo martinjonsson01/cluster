@@ -1,0 +1,60 @@
+---
+# The pods of the sandboxes use this one, only to fetch their image. They get no token of it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: default
+  annotations:
+    # Kubernetes makes this account itself.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+automountServiceAccountToken: false
+imagePullSecrets:
+  - name: feed-monitor-registry
+---
+# The chart makes the account fleet-host. The sandboxes are privileged pods, so it can do anything on the nodes, as fleetd's can.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: fleet-host
+rules:
+  - apiGroups: [""]
+    resources: [pods, persistentvolumeclaims]
+    verbs: [get, list, create, delete]
+  - apiGroups: [""]
+    resources: [pods/exec]
+    verbs: [get, create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: fleet-host
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: fleet-host
+subjects:
+  - kind: ServiceAccount
+    name: fleet-host
+---
+# The files of a session are on one node. Only the list of nodes says that a node is gone, and the files with it.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: fleet-host
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: fleet-host
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: fleet-host
+subjects:
+  - kind: ServiceAccount
+    name: fleet-host
+    namespace: fleet-sandboxes

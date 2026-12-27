@@ -1,0 +1,13 @@
+---
+# Agents' sandboxes run here, and the program that starts them. Apart from the user's services, because its account can open
+# a shell in every pod of the namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fleet-sandboxes
+  annotations:
+    # The files of all sessions go with the namespace.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    # A sandbox starts containers of its own, for which it needs a privileged pod.
+    pod-security.kubernetes.io/enforce: privileged

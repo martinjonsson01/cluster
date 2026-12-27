@@ -12,6 +12,9 @@ spec:
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: fleet-jobs
+        - matchLabels:
+            io.kubernetes.pod.namespace: fleet-sandboxes
+            app.kubernetes.io/part-of: fleet-sandboxes
       toPorts:
         - ports:
             - port: "8790"

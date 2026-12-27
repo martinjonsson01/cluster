@@ -1,0 +1,94 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# Every pod in here is cut off, also one without the labels below. The other policies add what each may reach.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: nothing-by-default
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - {}
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# A sandbox reaches the web and GitLab only through the proxy, and the cache of Nix. fleet-egress must let this namespace in.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: sandboxes
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/part-of: fleet-sandboxes
+  # Nobody may connect to a sandbox. Fleet host goes through the API of Kubernetes.
+  ingress:
+    - {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: fleet-egress
+      toPorts:
+        - ports:
+            - port: "8790"
+              protocol: TCP
+            - port: "8791"
+              protocol: TCP
+    # The Nix cache, and Garage for the URLs that it signs.
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: nix-cache
+            app.kubernetes.io/controller: pods
+      toPorts:
+        - ports:
+            - port: "5751"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: nix-cache
+            app.kubernetes.io/controller: garage
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# Fleet host has no login, so only Roam may call it. It needs nothing but Kubernetes.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: fleet-host
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/controller: fleet-host
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: fleet-roam
+      toPorts:
+        - ports:
+            - port: "8795"
+              protocol: TCP
+  egress:
+    - toEntities: [kube-apiserver]
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
