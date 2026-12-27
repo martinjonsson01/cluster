@@ -1,16 +1,17 @@
 ---
 # yaml-language-server: $schema=https://kubernetesjsonschema.dev/master/cronjob-batch-v1.json
 # The databases are on the disks of their nodes, which the backup of Longhorn doesn't cover. This puts dumps of them on a
-# volume of Longhorn, before its daily backup at 06:23 UTC.
+# volume of Longhorn shortly before its daily backup at 06:23 UTC. That one skips volumes that no pod uses, so this pod
+# stays until the backup is over.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: db-dumps
 spec:
-  schedule: 0 5 * * *
+  schedule: 5 6 * * *
   timeZone: Etc/UTC
   concurrencyPolicy: Forbid
-  startingDeadlineSeconds: 1800
+  startingDeadlineSeconds: 900
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
   jobTemplate:
@@ -67,6 +68,28 @@ spec:
                   readOnly: true
                 - name: logins
                   mountPath: /logins
+                  readOnly: true
+            - name: wait-for-backup
+              image: ghcr.io/tensorchord/cloudnative-vectorchord:17.11-1.1.1
+              # Not when the job is started by hand at another time.
+              command:
+                - bash
+                - -c
+                - seconds=$(($(date -ud 06:50 +%s) - $(date +%s))); if ((seconds > 0 && seconds < 3600)); then sleep "$seconds"; fi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 1m
+                  memory: 8Mi
+                limits:
+                  memory: 32Mi
+              volumeMounts:
+                - name: dumps
+                  mountPath: /dumps
                   readOnly: true
           volumes:
             - name: dumps
