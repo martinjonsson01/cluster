@@ -15,8 +15,7 @@ spec:
       forgejo-runner:
         type: deployment
         strategy: Recreate
-        # Both are the same runner to Forgejo. The scheduler spreads them over the two nodes.
-        replicas: 2
+        replicas: 1
 
         initContainers:
           register:
