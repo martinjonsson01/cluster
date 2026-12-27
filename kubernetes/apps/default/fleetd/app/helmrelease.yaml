@@ -44,23 +44,6 @@ spec:
               - femto
               - --host
               - idea
-              - --node
-              - griffith
-              - --prefer
-              - griffith
-            env:
-              FLEET_PODS_NAMESPACE: fleet-jobs
-              # The pods use the image of this one.
-              FLEET_PODS_IMAGE: "git.${SECRET_DOMAIN}/martin/fleetd:{{ .Values.controllers.fleetd.containers.app.image.tag }}"
-              FLEET_PODS_PULL_SECRET: feed-monitor-registry
-              # The most that the Nix store on a node takes, in /var/lib/fleet-jobs. When less than min-free of it is left,
-              # old builds get deleted until max-free is left.
-              FLEET_PODS_STORE_GB: "100"
-              FLEET_PODS_NIX_CONFIG: |
-                min-free = 25000000000
-                max-free = 50000000000
-              # The databases are on the same disk.
-              FLEET_PODS_IO_LIMIT: wbps=200000000
             probes:
               liveness: &probe
                 enabled: true
@@ -91,7 +74,6 @@ spec:
         runAsGroup: 2000
         fsGroup: 2000
         fsGroupChangePolicy: OnRootMismatch
-      automountServiceAccountToken: true
     service:
       fleetd:
         controller: fleetd
