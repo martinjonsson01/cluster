@@ -30,6 +30,10 @@ spec:
       targetPath: controllers.fleet-host.containers.kubernetes.image.tag
     - kind: ConfigMap
       name: fleet-images
+      valuesKey: fleet-host
+      targetPath: controllers.fetch.containers.app.image.tag
+    - kind: ConfigMap
+      name: fleet-images
       valuesKey: fleet-sandbox
       targetPath: global.sandbox
     # The system of a sandbox, which is in the Nix cache. The CI of the dotfiles names it.
@@ -39,6 +43,44 @@ spec:
       targetPath: global.system
   values:
     controllers:
+      # Has both nodes fetch a new image while the old pod still runs, because sandboxes get no new commands from the
+      # stop of that one to the start of the next, which can be on either node.
+      fetch:
+        type: job
+        annotations:
+          helm.sh/hook: pre-upgrade
+          helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+        job:
+          backoffLimit: 2
+          completions: 2
+          parallelism: 2
+        pod:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              # One node may be away.
+              whenUnsatisfiable: ScheduleAnyway
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/controller: fetch
+        containers:
+          app:
+            image:
+              repository: git.${SECRET_DOMAIN}/martin/fleet-host
+            command: [/bin/kubectl, version, --client]
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                memory: 64Mi
       fleet-host:
         # Without a number, so that a stop by hand stays: scaling to 0, and then deleting the pods.
         replicas: null
@@ -110,8 +152,10 @@ spec:
     persistence:
       state:
         existingClaim: fleet-host
-        globalMounts:
-          - path: /state
+        advancedMounts:
+          fleet-host:
+            app:
+              - path: /state
       tmp:
         type: emptyDir
         globalMounts:

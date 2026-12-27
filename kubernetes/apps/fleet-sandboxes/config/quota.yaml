@@ -6,5 +6,5 @@ metadata:
   name: fleet-sandboxes
 spec:
   hard:
-    # The sandboxes on both nodes together, and fleet host itself.
-    pods: "5"
+    # Four sandboxes on both nodes together, fleet-host itself, and two that fetch its next image.
+    pods: "7"
