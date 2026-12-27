@@ -68,6 +68,20 @@ spec:
             severity: warning
           annotations:
             summary: The last check of Pi Roam's backup on {{ $labels.host }} was not good.
+        - alert: FleetRoamHeldBack
+          expr: fleet_roam_held_back == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Pi Roam does not take its newest version. The reason is {{ $labels.why }}, where base means that the image of its pod is too old, and broken that the version did not start.
+        - alert: FleetRoamBaseOld
+          expr: fleet_roam_base_age_seconds > 86400 * 35
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: The image of Pi Roam's pod is over a month old and misses security fixes. Its tag is in the HelmRelease fleet-roam.
     # Only for Grafana, because no route sends warnings by mail.
     - name: fleet-update
       rules:
