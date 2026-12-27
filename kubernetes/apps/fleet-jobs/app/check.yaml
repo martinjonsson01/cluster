@@ -5,7 +5,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: check-without-policy
+  name: check-policy
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 300

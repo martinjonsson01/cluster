@@ -6,5 +6,6 @@ resources:
   # The login for the registry, which has to be in the namespace of the pods.
   - ../../default/feed-monitor/app/registry-secret.sops.yaml
   - ./rbac.yaml
+  - ./networkpolicy.yaml
   - ./quota.yaml
   - ./check.yaml
