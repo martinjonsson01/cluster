@@ -1,0 +1,10 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  # From make-secret.sh, which writes it as roam/secret.sops.yaml.
+  - ./secret.sops.yaml
+  - ./configmap.yaml
+  - ./helmrelease.yaml
+  - ./previews.yaml

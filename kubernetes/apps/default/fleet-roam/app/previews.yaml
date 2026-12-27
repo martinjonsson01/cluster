@@ -1,0 +1,193 @@
+---
+# What agents show from their sandboxes, see "Port forwards" in nix/roam/README.md
+# of the Fleet repository. Each port has a name, because the gateway has no other
+# ports than 443.
+apiVersion: v1
+kind: Service
+metadata:
+  name: fleet-roam-previews
+spec:
+  selector:
+    app.kubernetes.io/instance: fleet-roam
+    app.kubernetes.io/controller: roam
+  ports:
+    - name: preview-8820
+      port: 8820
+    - name: preview-8821
+      port: 8821
+    - name: preview-8822
+      port: 8822
+    - name: preview-8823
+      port: 8823
+    - name: preview-8824
+      port: 8824
+    - name: preview-8825
+      port: 8825
+    - name: preview-8826
+      port: 8826
+    - name: preview-8827
+      port: 8827
+    - name: preview-8828
+      port: 8828
+    - name: preview-8829
+      port: 8829
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fleet-roam-8820
+spec:
+  hostnames:
+    - roam-8820.${SECRET_DOMAIN}
+  parentRefs:
+    - name: envoy-internal
+      namespace: network
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: fleet-roam-previews
+          port: 8820
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fleet-roam-8821
+spec:
+  hostnames:
+    - roam-8821.${SECRET_DOMAIN}
+  parentRefs:
+    - name: envoy-internal
+      namespace: network
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: fleet-roam-previews
+          port: 8821
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fleet-roam-8822
+spec:
+  hostnames:
+    - roam-8822.${SECRET_DOMAIN}
+  parentRefs:
+    - name: envoy-internal
+      namespace: network
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: fleet-roam-previews
+          port: 8822
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fleet-roam-8823
+spec:
+  hostnames:
+    - roam-8823.${SECRET_DOMAIN}
+  parentRefs:
+    - name: envoy-internal
+      namespace: network
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: fleet-roam-previews
+          port: 8823
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fleet-roam-8824
+spec:
+  hostnames:
+    - roam-8824.${SECRET_DOMAIN}
+  parentRefs:
+    - name: envoy-internal
+      namespace: network
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: fleet-roam-previews
+          port: 8824
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fleet-roam-8825
+spec:
+  hostnames:
+    - roam-8825.${SECRET_DOMAIN}
+  parentRefs:
+    - name: envoy-internal
+      namespace: network
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: fleet-roam-previews
+          port: 8825
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fleet-roam-8826
+spec:
+  hostnames:
+    - roam-8826.${SECRET_DOMAIN}
+  parentRefs:
+    - name: envoy-internal
+      namespace: network
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: fleet-roam-previews
+          port: 8826
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fleet-roam-8827
+spec:
+  hostnames:
+    - roam-8827.${SECRET_DOMAIN}
+  parentRefs:
+    - name: envoy-internal
+      namespace: network
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: fleet-roam-previews
+          port: 8827
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fleet-roam-8828
+spec:
+  hostnames:
+    - roam-8828.${SECRET_DOMAIN}
+  parentRefs:
+    - name: envoy-internal
+      namespace: network
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: fleet-roam-previews
+          port: 8828
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fleet-roam-8829
+spec:
+  hostnames:
+    - roam-8829.${SECRET_DOMAIN}
+  parentRefs:
+    - name: envoy-internal
+      namespace: network
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: fleet-roam-previews
+          port: 8829

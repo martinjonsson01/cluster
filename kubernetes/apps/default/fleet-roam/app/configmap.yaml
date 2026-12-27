@@ -1,0 +1,28 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fleet-roam-ssh
+data:
+  config: |
+    Host Femto
+      HostName 192.168.0.226
+      HostKeyAlias Femto
+    # Through the Tailscale pod, because Idea is often away from home.
+    Host Idea
+      HostName tailscale.network.svc.cluster.local
+      Port 2222
+      HostKeyAlias Idea
+    Host *
+      User fleet-page
+      IdentityFile /credentials/ssh-key
+      IdentitiesOnly yes
+      BatchMode yes
+      ConnectTimeout 5
+      # Roam learns from the end of a connection that a host is gone.
+      ServerAliveInterval 15
+      ServerAliveCountMax 2
+      UserKnownHostsFile /ssh/known_hosts
+  known_hosts: |
+    Femto ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKIGvF/OMZoLta0sLEf8gTRUbKob+rVh0OR8UU06Gnsb
+    Idea ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDvI0T+vzgmEmwLtbxitoLOD2cFyz3SNSa19vk8gUCX+

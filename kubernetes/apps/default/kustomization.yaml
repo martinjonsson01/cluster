@@ -51,4 +51,5 @@ resources:
   - ./matrix/ks.yaml
   - ./fleet-images/ks.yaml
   - ./fleetd/ks.yaml
+  - ./fleet-roam/ks.yaml
   - ./fleet-memory/ks.yaml
