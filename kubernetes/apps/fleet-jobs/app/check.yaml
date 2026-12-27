@@ -1,0 +1,71 @@
+---
+# yaml-language-server: $schema=https://kubernetesjsonschema.dev/master/job-batch-v1.json
+# Tells in its log what a pod of this namespace can reach, and whether the disk of the node can limit jobs. A new check
+# needs a new name.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: check-without-policy
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: griffith
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: check
+          image: docker.io/curlimages/curl:8.11.0
+          command:
+            - sh
+            - -c
+            - |
+              # The policy of a new pod takes a moment.
+              sleep 15
+              try() {
+                if curl -sk -o /dev/null -m 5 "$2"; then got=open; else got=closed; fi
+                if [ "$got" = "$1" ]; then echo "ok    $3 is $got"; else echo "WRONG $3 is $got"; fi
+              }
+              try open   https://cache.nixos.org/nix-cache-info "the internet"
+              try closed http://fleetd.default.svc.cluster.local:8791/ledger "fleetd"
+              try closed https://kubernetes.default.svc.cluster.local/version "the API of Kubernetes"
+              try closed "https://$NODE:6443/version" "the API on the node"
+              try closed "https://$NODE:10250/healthz" "the kubelet"
+              grep -E ' /(store|scratch) ' /proc/self/mountinfo | sed -E 's/^.* (\/(store|scratch)) /\1 /'
+          env:
+            - name: NODE
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: store
+              mountPath: /store
+              readOnly: true
+            - name: scratch
+              mountPath: /scratch
+      volumes:
+        - name: store
+          hostPath:
+            path: /var/lib/fleet-jobs
+            type: DirectoryOrCreate
+        - name: scratch
+          emptyDir: {}

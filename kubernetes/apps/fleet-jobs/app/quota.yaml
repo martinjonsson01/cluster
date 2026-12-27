@@ -1,0 +1,10 @@
+---
+# yaml-language-server: $schema=https://kubernetesjsonschema.dev/master/resourcequota-v1.json
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: fleet-jobs
+spec:
+  hard:
+    # One job at a time.
+    pods: "1"

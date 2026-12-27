@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ./secret.sops.yaml
   - ./configmap.yaml
+  - ./rbac.yaml
   - ./helmrelease.yaml
   - ./prometheusrule.yaml
   - ./dashboard.yaml
