@@ -6,5 +6,5 @@ metadata:
   name: fleet-jobs
 spec:
   hard:
-    # Two jobs at a time, on both nodes together.
-    pods: "2"
+    # Four jobs at a time, on both nodes together.
+    pods: "4"
