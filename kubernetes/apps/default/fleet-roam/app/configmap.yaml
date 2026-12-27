@@ -26,3 +26,11 @@ data:
   known_hosts: |
     Femto ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKIGvF/OMZoLta0sLEf8gTRUbKob+rVh0OR8UU06Gnsb
     Idea ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDvI0T+vzgmEmwLtbxitoLOD2cFyz3SNSa19vk8gUCX+
+---
+# Each key is a variable for Roam.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fleet-roam-settings
+data:
+  FLEET_HOSTS: '{"Femto": ["ssh", "-F", "/ssh/config", "Femto", "fleet-pi"], "Idea": ["ssh", "-F", "/ssh/config", "Idea", "fleet-pi"]}'

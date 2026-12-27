@@ -45,7 +45,7 @@ spec:
           app:
             image:
               repository: git.${SECRET_DOMAIN}/martin/fleet-roam
-              tag: 3f78dac@sha256:490433b590da209c01ec226050f5c108425b2ca006d5ce86ecd5601237f45368
+              tag: 9c19574@sha256:8752aceb1030d1f9cd8efe64734e57e7566af7c344f98637a262854799e1e2c6
             command: [/bin/true]
             securityContext:
               allowPrivilegeEscalation: false
@@ -79,13 +79,20 @@ spec:
           app:
             image:
               repository: git.${SECRET_DOMAIN}/martin/fleet-roam
-              tag: 3f78dac@sha256:490433b590da209c01ec226050f5c108425b2ca006d5ce86ecd5601237f45368
+              # Fixed, because a new pod takes the page away for a while, and new
+              # versions of Roam reach the running pod without one. The alerts
+              # FleetRoamHeldBack and FleetRoamBaseOld say when it needs a newer
+              # image. Its name is in the ConfigMap fleet-images.
+              tag: 9c19574@sha256:8752aceb1030d1f9cd8efe64734e57e7566af7c344f98637a262854799e1e2c6
             env:
               TZ: Europe/Stockholm
               CREDENTIALS_DIRECTORY: /credentials
               PUBLIC_HOST_COMMAND: echo roam.${SECRET_DOMAIN}
               FLEET_COMMIT: "{{ .Values.controllers.roam.containers.app.image.tag }}"
-              FLEET_HOSTS: '{"Femto": ["ssh", "-F", "/ssh/config", "Femto", "fleet-pi"], "Idea": ["ssh", "-F", "/ssh/config", "Idea", "fleet-pi"]}'
+              # New versions of Roam come from there, already built.
+              NIX_CONFIG: |
+                extra-substituters = http://nix-cache-pods.default.svc.cluster.local:5751
+                extra-trusted-public-keys = nix-cache-1:/t/68g0WnfbhdsGEZ/iftgMchDBAYrMJl5c3UdWdMj8=
               FLEETD: http://fleetd.default.svc.cluster.local:8791
               # The ports of previews, each with a name of its own in previews.yaml.
               FLEET_FORWARD_PORTS: 8820-8829
@@ -190,6 +197,14 @@ spec:
           roam:
             app:
               - path: /tmp
+      # A change of these restarts only Roam in the pod, in seconds.
+      settings:
+        type: configMap
+        name: fleet-roam-settings
+        advancedMounts:
+          roam:
+            app:
+              - path: /settings
       ssh:
         type: configMap
         name: fleet-roam-ssh
