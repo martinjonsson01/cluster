@@ -16,19 +16,15 @@ spec:
   storageClassName: longhorn-cache
 ---
 # Garage has to write to its own database to delete anything, so it couldn't
-# free a full volume that holds both.
+# free a full volume that holds both. It lies on the node's disk, like the
+# databases of Postgres.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: nix-cache-metadata
-  labels:
-    recurring-job.longhorn.io/source: enabled
-    recurring-job-group.longhorn.io/no-backup: enabled
+  name: nix-cache-garage-db
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:
     requests:
       storage: 2Gi
-  # longhorn-cache waits for a pod first, and then Longhorn reports no free space to the
-  # scheduler, so the pod never starts.
-  storageClassName: longhorn
+  storageClassName: openebs-hostpath
