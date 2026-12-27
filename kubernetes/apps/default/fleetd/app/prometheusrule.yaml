@@ -30,6 +30,18 @@ spec:
           for: 30m
           labels:
             severity: warning
+    - name: fleet-merges
+      rules:
+        # Half of the changes should be live within 4 minutes, and nine in ten within 5. A new image needs another 25
+        # to 80 seconds to start, which these numbers don't include.
+        - alert: FleetMergesSlow
+          annotations:
+            summary: >-
+              Of the last 20 merges, {{ if eq $labels.share "0.5" }}half{{ else }}one in ten{{ end }} took
+              {{ $value | humanizeDuration }} or longer from `fleet-pr merge` to the deployment.
+          expr: fleet_merge_seconds{share="0.5"} > 210 or fleet_merge_seconds{share="0.9"} > 270
+          labels:
+            severity: warning
     - name: fleet-cache
       rules:
         - alert: FleetCacheUploadsStuck
