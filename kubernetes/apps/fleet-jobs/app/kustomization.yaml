@@ -7,5 +7,6 @@ resources:
   - ../../default/feed-monitor/app/registry-secret.sops.yaml
   - ./rbac.yaml
   - ./networkpolicy.yaml
+  - ./networkpolicy-cache.yaml
   - ./quota.yaml
   - ./check.yaml

@@ -1,7 +1,6 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# Jobs get the internet, names and the Nix cache, but not the user's other services, the nodes or the home network.
-# fleetd's port has no login.
+# Jobs get the internet and names, but not the user's services, the nodes or the home network. fleetd's port has no login.
 # Pods and nodes never count as part of an address range, so the range below doesn't include them.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -21,25 +20,6 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
-    # The Nix cache, and Garage for the URLs that it signs.
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: default
-            app.kubernetes.io/name: nix-cache
-            app.kubernetes.io/controller: pods
-      toPorts:
-        - ports:
-            - port: "5751"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: default
-            app.kubernetes.io/name: nix-cache
-            app.kubernetes.io/controller: garage
-      toPorts:
-        - ports:
-            - port: "3900"
-              protocol: TCP
     - toCIDRSet:
         - cidr: 0.0.0.0/0
           except:

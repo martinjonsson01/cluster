@@ -1,0 +1,29 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# What jobs may reach besides the targets in networkpolicy.yaml. Cilium adds up all policies of a pod.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: fleet-jobs-cache
+spec:
+  endpointSelector: {}
+  egress:
+    # The Nix cache, and Garage for the URLs that it signs.
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: nix-cache
+            app.kubernetes.io/controller: pods
+      toPorts:
+        - ports:
+            - port: "5751"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: nix-cache
+            app.kubernetes.io/controller: garage
+      toPorts:
+        - ports:
+            - port: "3900"
+              protocol: TCP
