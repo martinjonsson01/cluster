@@ -18,15 +18,6 @@ spec:
       # Goes back to the last release when the new pod doesn't become ready.
       remediateLastFailure: true
       strategy: rollback
-  valuesFrom:
-    - kind: ConfigMap
-      name: fleet-images
-      valuesKey: fleet-roam
-      targetPath: controllers.roam.containers.app.image.tag
-    - kind: ConfigMap
-      name: fleet-images
-      valuesKey: fleet-roam
-      targetPath: controllers.fetch.containers.app.image.tag
   values:
     controllers:
       # Has the node fetch a new image while the old pod still runs, because the
@@ -54,6 +45,7 @@ spec:
           app:
             image:
               repository: git.${SECRET_DOMAIN}/martin/fleet-roam
+              tag: 3f78dac@sha256:490433b590da209c01ec226050f5c108425b2ca006d5ce86ecd5601237f45368
             command: [/bin/true]
             securityContext:
               allowPrivilegeEscalation: false
@@ -66,6 +58,8 @@ spec:
                 memory: 16Mi
               limits:
                 memory: 64Mi
+      # The tag is fixed, and not taken from fleet-images, because each new pod takes
+      # the page away for a minute. New versions are to arrive inside of the pod.
       roam:
         # Two Roams must never have the same data.
         strategy: Recreate
@@ -85,6 +79,7 @@ spec:
           app:
             image:
               repository: git.${SECRET_DOMAIN}/martin/fleet-roam
+              tag: 3f78dac@sha256:490433b590da209c01ec226050f5c108425b2ca006d5ce86ecd5601237f45368
             env:
               TZ: Europe/Stockholm
               CREDENTIALS_DIRECTORY: /credentials
