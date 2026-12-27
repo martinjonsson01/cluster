@@ -594,6 +594,50 @@ data:
               "mode": "multi"
             }
           }
+        },
+        {
+          "id": 9,
+          "type": "bargauge",
+          "title": "Checks that needed a second try in the last 20 batches",
+          "description": "A check in this list is flaky or close to the limit of 3 minutes. Fix it or remove it.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 5,
+            "w": 24,
+            "x": 0,
+            "y": 22
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max by (check) (fleet_gate_second_tries)",
+              "legendFormat": "{{check}}",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "min": 0,
+              "max": 20,
+              "noValue": "none"
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          }
         }
       ]
     }
