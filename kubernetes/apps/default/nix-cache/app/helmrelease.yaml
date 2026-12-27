@@ -1,0 +1,240 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# The binary cache of the user's Nix hosts. niks3 signs and serves the paths, and
+# Garage stores them. Clients upload straight to Garage, with URLs that niks3 signs.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: nix-cache
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  values:
+    controllers:
+      niks3:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image: &niks3
+              repository: ghcr.io/mic92/niks3
+              tag: v1.20.0@sha256:10241355e87df937d0f8a568434b7b2c88a8bb5e23e811dfac624f150da5c14e
+            env:
+              NIKS3_DB:
+                secretKeyRef:
+                  name: nix-cache-db-app
+                  key: uri
+              NIKS3_API_TOKEN_PATH: /secrets/api-token
+              NIKS3_SIGN_KEY_PATHS: /secrets/signing-key
+              NIKS3_ENABLE_READ_PROXY: "true"
+              NIKS3_S3_ENDPOINT: nix-cache-garage.default.svc.cluster.local:3900
+              NIKS3_S3_PUBLIC_URL: https://nix-cache.${SECRET_DOMAIN}
+              NIKS3_S3_USE_SSL: "false"
+              NIKS3_S3_BUCKET: &bucket nar-store
+              NIKS3_S3_BUCKET_LOOKUP: path
+              NIKS3_S3_REGION: garage
+              NIKS3_S3_ACCESS_KEY_PATH: /secrets/s3-access-key
+              NIKS3_S3_SECRET_KEY_PATH: /secrets/s3-secret-key
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: 5751
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /readyz
+                    port: 5751
+                  timeoutSeconds: 3
+              startup:
+                <<: *probe
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: 5751
+                  periodSeconds: 5
+                  failureThreshold: 60
+            securityContext: &restricted
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+      garage:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        # Its database has one writer.
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: docker.io/dxflrs/garage
+              tag: v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+            command: [/garage, server, --single-node, --default-bucket]
+            env:
+              GARAGE_DEFAULT_BUCKET: *bucket
+              GARAGE_DEFAULT_ACCESS_KEY:
+                secretKeyRef:
+                  name: nix-cache-secret
+                  key: s3-access-key
+              GARAGE_DEFAULT_SECRET_KEY:
+                secretKeyRef:
+                  name: nix-cache-secret
+                  key: s3-secret-key
+              GARAGE_RPC_SECRET:
+                secretKeyRef:
+                  name: nix-cache-secret
+                  key: garage-rpc-secret
+            probes:
+              liveness:
+                enabled: true
+              readiness:
+                enabled: true
+              startup:
+                enabled: true
+            securityContext: *restricted
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
+      gc:
+        # Drops what nobody pushed for 30 days. An object goes one run later, once
+        # two runs found it unused. To free space at once, run in a niks3 pod:
+        #   /bin/niks3 gc --server-url http://localhost:5751 --auth-token-path /secrets/api-token \
+        #     --older-than 168h --failed-uploads-older-than 1s --force
+        # Garage frees the disk about 10 minutes later.
+        type: cronjob
+        cronjob:
+          schedule: "41 */6 * * *"
+          concurrencyPolicy: Forbid
+          backoffLimit: 1
+          failedJobsHistory: 1
+          successfulJobsHistory: 1
+        containers:
+          app:
+            image: *niks3
+            command:
+              - /bin/niks3
+              - gc
+              - --server-url=http://nix-cache-niks3.default.svc.cluster.local:5751
+              - --auth-token-path=/secrets/api-token
+              - --older-than=720h
+            securityContext: *restricted
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+    service:
+      niks3:
+        controller: niks3
+        ports:
+          http:
+            port: 5751
+      garage:
+        controller: garage
+        ports:
+          s3:
+            port: 3900
+    route:
+      app:
+        hostnames:
+          - nix-cache.${SECRET_DOMAIN}
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          # The signed URLs of uploads. The prefix is the name of the bucket.
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /nar-store
+            backendRefs:
+              - identifier: garage
+                port: 3900
+          - backendRefs:
+              - identifier: niks3
+                port: 5751
+    serviceMonitor:
+      niks3:
+        serviceName: nix-cache-niks3
+        endpoints:
+          - port: http
+            path: /metrics
+            interval: 1m
+    configMaps:
+      garage:
+        data:
+          garage.toml: |
+            metadata_dir = "/meta"
+            data_dir = "/data"
+            db_engine = "lmdb"
+            replication_factor = 1
+            # niks3 uploads compressed files.
+            compression_level = "none"
+            rpc_bind_addr = "127.0.0.1:3901"
+            rpc_public_addr = "127.0.0.1:3901"
+            [s3_api]
+            s3_region = "garage"
+            api_bind_addr = "0.0.0.0:3900"
+    persistence:
+      secrets:
+        type: secret
+        name: nix-cache-secret
+        defaultMode: 0440
+        advancedMounts:
+          niks3:
+            app:
+              - path: /secrets
+                readOnly: true
+          gc:
+            app:
+              - path: /secrets/api-token
+                subPath: api-token
+                readOnly: true
+      config:
+        type: configMap
+        identifier: garage
+        advancedMounts:
+          garage:
+            app:
+              - path: /etc/garage.toml
+                subPath: garage.toml
+                readOnly: true
+      data:
+        existingClaim: nix-cache
+        advancedMounts:
+          garage:
+            app:
+              - path: /data
+      meta:
+        existingClaim: nix-cache-meta
+        advancedMounts:
+          garage:
+            app:
+              - path: /meta

@@ -23,6 +23,7 @@ resources:
   - ./homepage/ks.yaml
   - ./maloja/ks.yaml
   - ./multiscrobbler/ks.yaml
+  - ./nix-cache/ks.yaml
   - ./bazarr/ks.yaml
   # - ./ollama/ks.yaml
   - ./open-webui/ks.yaml

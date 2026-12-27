@@ -20,10 +20,10 @@ The software I run in my home cluster.
     <th>Supporting Services</th>
   </tr>
   <tr>
-    <td rowspan="108"></td>
+    <td rowspan="110"></td>
     <td><code>HelmRelease</code></td>
     <td><a href="kubernetes/apps/default/actual/app/helmrelease.yaml">actual</a></td>
-    <td rowspan="108"></td>
+    <td rowspan="110"></td>
   </tr>
   <tr>
     <td><code>HelmRelease</code></td>
@@ -260,6 +260,14 @@ The software I run in my home cluster.
   <tr>
     <td><code>HelmRelease</code></td>
     <td><a href="kubernetes/apps/default/newtarr/app/helmrelease.yaml">newtarr</a></td>
+  </tr>
+  <tr>
+    <td><code>HelmRelease</code></td>
+    <td><a href="kubernetes/apps/default/nix-cache/app/helmrelease.yaml">nix-cache</a></td>
+  </tr>
+  <tr>
+    <td><code>Cluster</code></td>
+    <td><a href="kubernetes/apps/default/nix-cache/app/postgresql.yaml">nix-cache-db</a></td>
   </tr>
   <tr>
     <td><code>HelmRelease</code></td>
