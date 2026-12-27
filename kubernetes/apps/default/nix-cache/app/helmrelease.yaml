@@ -43,9 +43,13 @@ spec:
                 enabled: true
                 custom: true
                 spec:
+                  # niks3 stores this file only when it starts, so it has to start
+                  # again after Garage has lost its data.
                   httpGet:
-                    path: /healthz
+                    path: /nix-cache-info
                     port: 5751
+                  timeoutSeconds: 5
+                  failureThreshold: 6
               readiness:
                 enabled: true
                 custom: true
