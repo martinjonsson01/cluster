@@ -27,7 +27,7 @@ spec:
         address: https://git.${SECRET_DOMAIN}
         owner: martin
         repo: fleet
-        labels: nix
+        labels: fleet
       authenticationRef:
         name: forgejo
   jobTargetRef:
@@ -81,7 +81,7 @@ spec:
             workingDir: /work
             env:
               - {name: FORGEJO_URL, value: "https://git.${SECRET_DOMAIN}"}
-              - {name: LABEL, value: nix}
+              - {name: LABEL, value: fleet}
               - {name: STORE_GIB, value: "100"}
               - name: RUNNER_UUID
                 valueFrom:
