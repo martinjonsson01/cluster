@@ -124,12 +124,12 @@ spec:
               - identifier: app
                 port: 8808
     persistence:
-      # For the trial. The real data belongs on the volume roam:
-      #   existingClaim: roam
-      data:
-        type: emptyDir
-        globalMounts:
-          - path: /data
+      # The trial keeps its data in the container. Roam refuses an emptyDir, because everybody may write there. The real data
+      # belongs on a volume, which Roam accepts:
+      #   data:
+      #     existingClaim: roam
+      #     globalMounts:
+      #       - path: /data
       run:
         type: emptyDir
         globalMounts:
