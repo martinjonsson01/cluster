@@ -30,6 +30,7 @@ spec:
               NIKS3_API_TOKEN_PATH: /secrets/api-token
               NIKS3_SIGN_KEY_PATHS: /secrets/signing-key
               NIKS3_ENABLE_READ_PROXY: "true"
+              NIKS3_OIDC_CONFIG: /etc/niks3/oidc.json
               NIKS3_S3_ENDPOINT: nix-cache-garage.default.svc.cluster.local:3900
               NIKS3_S3_PUBLIC_URL: https://nix-cache.${SECRET_DOMAIN}
               NIKS3_S3_USE_SSL: "false"
@@ -192,6 +193,21 @@ spec:
             path: /metrics
             interval: 1m
     configMaps:
+      oidc:
+        data:
+          # Runs of Forgejo on the main branch of the user's repositories may upload.
+          # Without the scope read here, reading stays open to all.
+          oidc.json: |
+            {"providers": {"forgejo": {
+              "issuer": "https://git.${SECRET_DOMAIN}/api/actions",
+              "jwks_url": "https://git.${SECRET_DOMAIN}/api/actions/.well-known/keys",
+              "audience": "https://nix-cache.${SECRET_DOMAIN}",
+              "bound_claims": {
+                "repository_owner": ["martin"],
+                "ref": ["refs/heads/master", "refs/heads/main"]
+              },
+              "scopes": ["write"]
+            }}}
       garage:
         data:
           garage.toml: |
@@ -229,6 +245,15 @@ spec:
             app:
               - path: /etc/garage.toml
                 subPath: garage.toml
+                readOnly: true
+      oidc:
+        type: configMap
+        identifier: oidc
+        advancedMounts:
+          niks3:
+            app:
+              - path: /etc/niks3/oidc.json
+                subPath: oidc.json
                 readOnly: true
       data:
         existingClaim: nix-cache
