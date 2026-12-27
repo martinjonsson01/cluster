@@ -1,7 +1,6 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# Jobs get the internet and names, but not the user's services, the nodes or the home network. fleetd's port has no login.
-# Pods and nodes never count as part of an address range, so the range below doesn't include them.
+# Jobs reach only Fleet's egress proxy, which checks every request and adds the logins.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -20,7 +19,6 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
-    # Fleet's egress proxy, which adds the logins, and the way to the git gateway.
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: fleet-egress
@@ -30,11 +28,3 @@ spec:
               protocol: TCP
             - port: "8791"
               protocol: TCP
-    - toCIDRSet:
-        - cidr: 0.0.0.0/0
-          except:
-            - 10.0.0.0/8
-            - 100.64.0.0/10
-            - 169.254.0.0/16
-            - 172.16.0.0/12
-            - 192.168.0.0/16

@@ -5,7 +5,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: check-policy
+  name: check-egress
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 300
@@ -34,7 +34,26 @@ spec:
                 if curl -sk -o /dev/null -m 5 "$2"; then got=open; else got=closed; fi
                 if [ "$got" = "$1" ]; then echo "ok    $3 is $got"; else echo "WRONG $3 is $got"; fi
               }
-              try open   https://cache.nixos.org/nix-cache-info "the internet"
+              try closed https://cache.nixos.org/nix-cache-info "the internet without the proxy"
+              proxy=http://fleet-egress.fleet-egress.svc.cluster.local:8790
+              # Expects the status $1 for the request in the other arguments.
+              through() {
+                want=$1 name=$2; shift 2
+                got=$(curl -sk -o /dev/null -m 20 -w '%{http_code}' --proxy $proxy "$@") || true
+                if [ "$got" = "$want" ]; then echo "ok    $name gives $got"; else echo "WRONG $name gives $got"; fi
+              }
+              through 200 "the internet" https://cache.nixos.org/nix-cache-info
+              through 200 "Forgejo with the login" "https://git.${SECRET_DOMAIN}/api/v1/user"
+              through 403 "a write elsewhere" -X POST https://example.com/
+              through 403 "a new token in Forgejo" -X POST "https://git.${SECRET_DOMAIN}/api/v1/users/fleet/tokens"
+              try closed "https://git.${SECRET_DOMAIN}/" "Forgejo without the proxy"
+              # Expects open or closed for an SSH server, which speaks first.
+              ssh() {
+                if [ "$(curl -s -m 5 "telnet://$2" < /dev/null | head -c 4)" = SSH- ]; then got=open; else got=closed; fi
+                if [ "$got" = "$1" ]; then echo "ok    $3 is $got"; else echo "WRONG $3 is $got"; fi
+              }
+              ssh closed 192.168.0.226:22 "SSH on a host"
+              ssh open   fleet-egress.fleet-egress.svc.cluster.local:8791 "the git gateway"
               try closed http://fleetd.default.svc.cluster.local:8791/ledger "fleetd"
               try closed https://kubernetes.default.svc.cluster.local/version "the API of Kubernetes"
               try closed "https://$NODE:6443/version" "the API on the node"
