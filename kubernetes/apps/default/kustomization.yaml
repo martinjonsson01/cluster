@@ -49,7 +49,6 @@ resources:
   - ./ytdl-sub/ks.yaml
   - ./zulip/ks.yaml
   - ./matrix/ks.yaml
-  - ./happier/ks.yaml
   - ./fleet-images/ks.yaml
   - ./fleetd/ks.yaml
   - ./fleet-memory/ks.yaml
