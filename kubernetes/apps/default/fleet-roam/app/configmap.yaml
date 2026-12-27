@@ -34,5 +34,5 @@ metadata:
   name: fleet-roam-settings
 data:
   # Raise this to restart Roam.
-  RESTARTS: "3"
+  RESTARTS: "4"
   FLEET_HOSTS: '{"Femto": ["ssh", "-F", "/ssh/config", "Femto", "fleet-pi"], "Idea": ["ssh", "-F", "/ssh/config", "Idea", "fleet-pi"]}'
