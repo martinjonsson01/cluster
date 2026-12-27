@@ -46,6 +46,8 @@ spec:
               - idea
               - --node
               - guts
+              - --node
+              - griffith
               - --prefer
               - guts
             env:
