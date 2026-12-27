@@ -23,8 +23,49 @@ spec:
       name: fleet-images
       valuesKey: fleet-roam
       targetPath: controllers.roam.containers.app.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-roam
+      targetPath: controllers.fetch.containers.app.image.tag
   values:
     controllers:
+      # Has the node fetch a new image while the old pod still runs, because the
+      # page is gone from the stop of that one to the start of the next.
+      fetch:
+        type: job
+        annotations:
+          helm.sh/hook: pre-upgrade
+          helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+        job:
+          backoffLimit: 2
+        pod:
+          restartPolicy: Never
+          affinity:
+            podAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  podAffinityTerm:
+                    topologyKey: kubernetes.io/hostname
+                    labelSelector:
+                      matchLabels:
+                        app.kubernetes.io/name: fleet-roam
+                        app.kubernetes.io/controller: roam
+        containers:
+          app:
+            image:
+              repository: git.${SECRET_DOMAIN}/martin/fleet-roam
+            command: [/bin/true]
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                memory: 64Mi
       roam:
         # Two Roams must never have the same data.
         strategy: Recreate
@@ -59,9 +100,9 @@ spec:
                 spec:
                   exec:
                     command: [/bin/fleet-roam, ready]
-                  periodSeconds: 10
+                  periodSeconds: 2
                   timeoutSeconds: 10
-                  failureThreshold: 6
+                  failureThreshold: 30
             securityContext:
               allowPrivilegeEscalation: false
               # Nix adds new plugins to the store of the container.
@@ -73,8 +114,9 @@ spec:
                 cpu: 100m
                 memory: 2Gi
                 ephemeral-storage: 3Gi
+              # No limit of the CPU: at a start, the workers of all sessions load
+              # their plugins at once, and Roam gives each only 10 seconds.
               limits:
-                cpu: "4"
                 memory: 8Gi
                 ephemeral-storage: 12Gi
     defaultPodOptions:
@@ -125,26 +167,36 @@ spec:
       # While it has no data, the pod waits for roam-move, see nix/roam/pod/README.md of the Fleet repository.
       data:
         existingClaim: roam
-        globalMounts:
-          - path: /data
+        advancedMounts:
+          roam:
+            app:
+              - path: /data
       run:
         type: emptyDir
-        globalMounts:
-          - path: /run/fleet-roam
+        advancedMounts:
+          roam:
+            app:
+              - path: /run/fleet-roam
       tmp:
         type: emptyDir
-        globalMounts:
-          - path: /tmp
+        advancedMounts:
+          roam:
+            app:
+              - path: /tmp
       ssh:
         type: configMap
         name: fleet-roam-ssh
-        globalMounts:
-          - path: /ssh
+        advancedMounts:
+          roam:
+            app:
+              - path: /ssh
       credentials:
         type: custom
         volumeSpec:
           secret:
             secretName: fleet-roam-secret
             defaultMode: 0440
-        globalMounts:
-          - path: /credentials
+        advancedMounts:
+          roam:
+            app:
+              - path: /credentials
