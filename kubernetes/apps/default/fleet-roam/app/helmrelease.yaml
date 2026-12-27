@@ -34,8 +34,6 @@ spec:
               repository: git.${SECRET_DOMAIN}/martin/fleet-roam
             env:
               TZ: Europe/Stockholm
-              # For the trial. Without it, Roam waits until its data is there.
-              START_EMPTY: "yes"
               CREDENTIALS_DIRECTORY: /credentials
               PUBLIC_HOST_COMMAND: echo roam.${SECRET_DOMAIN}
               FLEET_COMMIT: "{{ .Values.controllers.roam.containers.app.image.tag }}"
@@ -124,12 +122,11 @@ spec:
               - identifier: app
                 port: 8808
     persistence:
-      # The trial keeps its data in the container. Roam refuses an emptyDir, because everybody may write there. The real data
-      # belongs on a volume, which Roam accepts:
-      #   data:
-      #     existingClaim: roam
-      #     globalMounts:
-      #       - path: /data
+      # While it has no data, the pod waits for roam-move, see nix/roam/pod/README.md of the Fleet repository.
+      data:
+        existingClaim: roam
+        globalMounts:
+          - path: /data
       run:
         type: emptyDir
         globalMounts:
@@ -143,20 +140,11 @@ spec:
         name: fleet-roam-ssh
         globalMounts:
           - path: /ssh
-      # The pod starts without it, and gets it once it is there.
       credentials:
         type: custom
         volumeSpec:
           secret:
             secretName: fleet-roam-secret
-            optional: true
             defaultMode: 0440
-            # For the trial, without ssh-key. With it, the trial would reach the sandboxes of the real Roam. All three
-            # keys come with the real data, by removing `items`.
-            items:
-              - key: claude-token
-                path: claude-token
-              - key: token
-                path: token
         globalMounts:
           - path: /credentials
