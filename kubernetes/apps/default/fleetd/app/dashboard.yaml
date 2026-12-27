@@ -121,17 +121,8 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum(fleet_sessions{state=\"working\"}) or vector(0)",
-              "legendFormat": "Sessions working"
-            },
-            {
-              "refId": "B",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "expr": "sum(fleet_sessions{state=\"waiting\"}) or vector(0)",
-              "legendFormat": "Sessions waiting"
+              "expr": "sum(fleet_sessions) or vector(0)",
+              "legendFormat": "Sessions running"
             },
             {
               "refId": "C",
