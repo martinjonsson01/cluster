@@ -82,6 +82,8 @@ spec:
       pods:
         annotations:
           reloader.stakater.com/auto: "true"
+        # The new pod is ready before the old one ends, because running jobs and checks fetch from it.
+        strategy: RollingUpdate
         containers:
           app:
             image: *niks3
@@ -229,7 +231,8 @@ spec:
               "audience": "nix-cache",
               "bound_subject": [
                 "system:serviceaccount:fleet-jobs:default",
-                "system:serviceaccount:forgejo-checks:default"
+                "system:serviceaccount:forgejo-checks:default",
+                "system:serviceaccount:fleet-sandboxes:default"
               ],
               "scopes": ["write"]
             }}}
