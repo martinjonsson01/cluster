@@ -1,0 +1,169 @@
+---
+# yaml-language-server: $schema=https://kubernetesjsonschema.dev/master/cronjob-batch-v1.json
+# The databases are on the disks of their nodes, which the backup of Longhorn doesn't cover. This puts dumps of them on a
+# volume of Longhorn, before its daily backup at 06:23 UTC.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: db-dumps
+spec:
+  schedule: 0 5 * * *
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 1800
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 4500
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 26
+            runAsGroup: 26
+            fsGroup: 26
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: dump
+              # The newest PostgreSQL of all clusters, which can dump the older ones, with the extensions of Immich.
+              image: ghcr.io/tensorchord/cloudnative-vectorchord:17.11-1.1.1
+              command: [bash, /script/dump.sh]
+              env:
+                - name: LOGINS
+                  value: /logins
+                - name: DUMPS
+                  value: /dumps
+                - name: SCRATCH
+                  value: /scratch
+                - name: HOME
+                  value: /scratch
+                - name: SERVER_OPTIONS
+                  value: -c shared_preload_libraries=vchord.so
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 256Mi
+                limits:
+                  memory: 2Gi
+              volumeMounts:
+                - name: dumps
+                  mountPath: /dumps
+                - name: scratch
+                  mountPath: /scratch
+                - name: script
+                  mountPath: /script
+                  readOnly: true
+                - name: logins
+                  mountPath: /logins
+                  readOnly: true
+          volumes:
+            - name: dumps
+              persistentVolumeClaim:
+                claimName: db-dumps
+            - name: scratch
+              emptyDir:
+                sizeLimit: 20Gi
+            - name: script
+              configMap:
+                name: db-dumps
+            # One folder for each cluster. A new cluster needs an entry here.
+            - name: logins
+              projected:
+                defaultMode: 0440
+                sources:
+                  - secret:
+                      name: immich-db-superuser
+                      items:
+                        - key: username
+                          path: immich-db/username
+                        - key: password
+                          path: immich-db/password
+                  - secret:
+                      name: lidarr-db-superuser
+                      items:
+                        - key: username
+                          path: lidarr-db/username
+                        - key: password
+                          path: lidarr-db/password
+                  - secret:
+                      name: linkwarden-db-superuser
+                      items:
+                        - key: username
+                          path: linkwarden-db/username
+                        - key: password
+                          path: linkwarden-db/password
+                  - secret:
+                      name: mealie-db-superuser
+                      items:
+                        - key: username
+                          path: mealie-db/username
+                        - key: password
+                          path: mealie-db/password
+                  - secret:
+                      name: open-webui-db-superuser
+                      items:
+                        - key: username
+                          path: open-webui-db/username
+                        - key: password
+                          path: open-webui-db/password
+                  - secret:
+                      name: paperless-db-superuser
+                      items:
+                        - key: username
+                          path: paperless-db/username
+                        - key: password
+                          path: paperless-db/password
+                  - secret:
+                      name: prowlarr-db-superuser
+                      items:
+                        - key: username
+                          path: prowlarr-db/username
+                        - key: password
+                          path: prowlarr-db/password
+                  - secret:
+                      name: radarr-db-superuser
+                      items:
+                        - key: username
+                          path: radarr-db/username
+                        - key: password
+                          path: radarr-db/password
+                  - secret:
+                      name: sonarr-db-superuser
+                      items:
+                        - key: username
+                          path: sonarr-db/username
+                        - key: password
+                          path: sonarr-db/password
+                  - secret:
+                      name: synapse-db-secret
+                      items:
+                        - key: username
+                          path: synapse-db/username
+                        - key: password
+                          path: synapse-db/password
+                  - secret:
+                      name: vaultwarden-db-superuser
+                      items:
+                        - key: username
+                          path: vaultwarden-db/username
+                        - key: password
+                          path: vaultwarden-db/password
+                  - secret:
+                      name: zulip-db-superuser
+                      items:
+                        - key: username
+                          path: zulip-db/username
+                        - key: password
+                          path: zulip-db/password

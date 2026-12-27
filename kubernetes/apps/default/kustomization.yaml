@@ -13,6 +13,7 @@ resources:
   - ./prowlarr/ks.yaml
   - ./vaultwarden/ks.yaml
   - ./actual/ks.yaml
+  - ./db-dumps/ks.yaml
   - ./immich/ks.yaml
   - ./mealie/ks.yaml
   - ./paperless/ks.yaml

@@ -1,0 +1,33 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: db-dumps
+spec:
+  groups:
+    - name: db-dumps
+      rules:
+        - alert: DatabaseDumpFailed
+          annotations:
+            summary: The last daily dump of the databases failed, or a dump could not be restored. The log of the job says which.
+          expr: |-
+            (kube_job_status_failed{namespace="default", job_name=~"db-dumps-.*"} > 0)
+            and on (namespace, job_name)
+            (time() - kube_job_created{namespace="default", job_name=~"db-dumps-.*"} < 86400)
+          labels:
+            severity: warning
+        - alert: DatabaseDumpOld
+          annotations:
+            summary: The databases have had no good dump for more than 26 hours.
+          expr: time() - kube_cronjob_status_last_successful_time{namespace="default", cronjob="db-dumps"} > 26 * 3600
+          for: 5m
+          labels:
+            severity: warning
+        - alert: DatabaseDumpMissing
+          annotations:
+            summary: The job that dumps the databases is gone.
+          expr: absent(kube_cronjob_info{namespace="default", cronjob="db-dumps"})
+          for: 1h
+          labels:
+            severity: warning

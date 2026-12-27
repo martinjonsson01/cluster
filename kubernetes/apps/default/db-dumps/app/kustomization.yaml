@@ -1,0 +1,15 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./cronjob.yaml
+  - ./prometheusrule.yaml
+configMapGenerator:
+  - name: db-dumps
+    files:
+      - dump.sh=./resources/dump.sh
+generatorOptions:
+  annotations:
+    # Flux would replace the variables of the script.
+    kustomize.toolkit.fluxcd.io/substitute: disabled
