@@ -1,0 +1,34 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: keda
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: keda
+      version: 2.21.2
+      sourceRef:
+        kind: HelmRepository
+        name: keda
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    # It starts pods only here.
+    watchNamespace: forgejo-checks
+    # Both are only for ScaledObjects, which nothing here uses.
+    metricsServer:
+      enabled: false
+    webhooks:
+      enabled: false
+    resources:
+      operator:
+        requests:
+          cpu: 10m
+          memory: 128Mi
+        limits:
+          cpu: null
+          memory: 512Mi
