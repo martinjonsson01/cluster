@@ -12,3 +12,17 @@ spec:
   resources:
     requests:
       storage: 1Gi
+---
+# The jobs and pull requests of the sessions here. It has a copy of the results until a session deletes them.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: fleet-home
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 30Gi

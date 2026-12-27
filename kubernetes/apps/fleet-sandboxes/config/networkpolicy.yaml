@@ -43,6 +43,18 @@ spec:
               protocol: TCP
             - port: "8791"
               protocol: TCP
+    # Their jobs, the leases of their commands and their pull requests.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/controller: fleet-home
+      toPorts:
+        - ports:
+            - port: "8796"
+              protocol: TCP
+            - port: "8797"
+              protocol: TCP
+            - port: "8798"
+              protocol: TCP
     # The Nix cache, and Garage for the URLs that it signs.
     - toEndpoints:
         - matchLabels:
@@ -64,7 +76,7 @@ spec:
               protocol: TCP
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# Fleet host has no login, so only Roam may call it. It needs nothing but Kubernetes.
+# Fleet host has no login, so only Roam and fleet-home may call it. It needs nothing but Kubernetes.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -78,6 +90,8 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: default
             app.kubernetes.io/name: fleet-roam
+        - matchLabels:
+            app.kubernetes.io/controller: fleet-home
       toPorts:
         - ports:
             - port: "8795"
@@ -92,3 +106,57 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# fleetd asks for the jobs, and the sandboxes for the rest. It reaches Forgejo through the proxy, which signs in.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: fleet-home
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/controller: fleet-home
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: fleetd
+      toPorts:
+        - ports:
+            - port: "8795"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/part-of: fleet-sandboxes
+      toPorts:
+        - ports:
+            - port: "8796"
+              protocol: TCP
+            - port: "8797"
+              protocol: TCP
+            - port: "8798"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/controller: fleet-host
+      toPorts:
+        - ports:
+            - port: "8795"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: fleet-egress
+      toPorts:
+        - ports:
+            - port: "8790"
+              protocol: TCP

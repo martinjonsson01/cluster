@@ -1,0 +1,138 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# What the sandboxes in the cluster have instead of a host: it keeps their jobs, which fleetd has run elsewhere, and their
+# pull requests on Forgejo. A session goes on without it, but its jobs and reviews wait.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  # In the namespace of the ConfigMap fleet-images. The pod is in the one below.
+  name: fleet-home
+spec:
+  interval: 30m
+  targetNamespace: fleet-sandboxes
+  # Otherwise Flux puts the namespace in front of the names.
+  releaseName: fleet-home
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  upgrade:
+    remediation:
+      remediateLastFailure: true
+      strategy: rollback
+  valuesFrom:
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-home
+      targetPath: controllers.fleet-home.containers.jobs.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-home
+      targetPath: controllers.fleet-home.containers.reviews.image.tag
+  values:
+    controllers:
+      fleet-home:
+        # Two of them would run a job twice.
+        strategy: Recreate
+        pod:
+          # The name that fleetd and the list of jobs have for it.
+          hostname: cluster
+        containers:
+          jobs:
+            image: &image
+              repository: git.${SECRET_DOMAIN}/martin/fleet-home
+            args: [jobs]
+            env: &env
+              FLEET_HOST: http://fleet-host.fleet-sandboxes.svc.cluster.local:8795
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8795
+                  # It first asks fleet-host for the sessions, which may be on its way too.
+                  failureThreshold: 20
+              readiness: *probe
+            securityContext: &security
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+          reviews:
+            image: *image
+            args:
+              - reviews
+              - --url
+              - https://git.${SECRET_DOMAIN}
+              - --user
+              - fleet
+              - --reviewer
+              - martin
+              - --unreviewed
+              - martin/fleet
+            env:
+              <<: *env
+              # It signs in to Forgejo.
+              https_proxy: http://fleet-egress.fleet-egress.svc.cluster.local:8790
+            securityContext: *security
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
+    defaultPodOptions:
+      imagePullSecrets:
+        - name: feed-monitor-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+      automountServiceAccountToken: false
+    service:
+      fleet-home:
+        controller: fleet-home
+        ports:
+          http:
+            primary: true
+            port: 8795
+          jobs:
+            port: 8796
+          lease:
+            port: 8797
+          reviews:
+            port: 8798
+    persistence:
+      state:
+        existingClaim: fleet-home
+        advancedMounts:
+          fleet-home:
+            jobs:
+              - path: /var/lib/fleet
+                subPath: fleet
+              - path: /var/lib/fleet-jobs
+                subPath: users
+            reviews:
+              - path: /var/lib/fleet-reviews
+                subPath: reviews
+              # Which sessions there are, and nothing is written there.
+              - path: /var/lib/fleet
+                subPath: fleet
+                readOnly: true
+      run:
+        type: emptyDir
+        globalMounts:
+          - path: /run
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
