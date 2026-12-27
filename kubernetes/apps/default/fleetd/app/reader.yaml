@@ -1,0 +1,63 @@
+---
+# Sessions of Fleet read the cluster with this account. Its token goes into the egress
+# proxy of their host, so no session sees it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fleet-reader
+  namespace: default
+automountServiceAccountToken: false
+---
+# Kubernetes fills in the token. It has no end, so delete this Secret to take it back.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: fleet-reader-token
+  namespace: default
+  annotations:
+    kubernetes.io/service-account.name: fleet-reader
+type: kubernetes.io/service-account-token
+---
+# Everything in namespaces except secrets, roles and running commands.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: fleet-reader-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: fleet-reader
+    namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: fleet-reader
+rules:
+  # Without helm.toolkit.fluxcd.io, because Flux writes values from Secrets into HelmReleases, where
+  # everyone who can read them sees them.
+  - apiGroups:
+      - longhorn.io
+      - postgresql.cnpg.io
+      - image.toolkit.fluxcd.io
+      - kustomize.toolkit.fluxcd.io
+      - notification.toolkit.fluxcd.io
+      - source.toolkit.fluxcd.io
+    resources: ["*"]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: fleet-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: fleet-reader
+subjects:
+  - kind: ServiceAccount
+    name: fleet-reader
+    namespace: default
