@@ -1,0 +1,160 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# The way to the internet for Fleet's jobs on the nodes. It checks every request, and adds the logins that jobs never see.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  # In the namespace of the ConfigMap fleet-images. The pod is in the one below.
+  name: fleet-egress
+spec:
+  interval: 30m
+  targetNamespace: fleet-egress
+  # Otherwise Flux puts the namespace in front, and jobs look for the service by this name.
+  releaseName: fleet-egress
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  upgrade:
+    remediation:
+      # Goes back to the last release when the new pod doesn't become ready.
+      remediateLastFailure: true
+      strategy: rollback
+  valuesFrom:
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-egress
+      targetPath: controllers.fleet-egress.containers.app.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-egress
+      targetPath: controllers.fleet-egress.containers.gateway.image.tag
+  values:
+    controllers:
+      fleet-egress:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: git.${SECRET_DOMAIN}/martin/fleet-egress
+            env:
+              FLEET_EGRESS_CONFIG: /config/egress.json
+              CREDENTIALS_DIRECTORY: /credentials
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: &port 8790
+              readiness: *probe
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi
+              limits:
+                cpu: "2"
+                memory: 2Gi
+          # The way to the git gateway of the host that is awake. The login for the GitLab stays there.
+          gateway:
+            image:
+              repository: git.${SECRET_DOMAIN}/martin/fleet-egress
+            command: [/bin/fleet-gateway-forward]
+            env:
+              # Femto, and Idea through the Tailscale pod, as in the ConfigMap fleetd-ssh.
+              FLEET_GATEWAYS: 192.168.0.226:22 tailscale.network.svc.cluster.local:2222
+            probes:
+              # Each one would open a connection to a host.
+              liveness:
+                enabled: false
+              readiness:
+                enabled: false
+              startup:
+                enabled: false
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                cpu: "1"
+                memory: 256Mi
+    defaultPodOptions:
+      imagePullSecrets:
+        # Reads every package of the same Forgejo account.
+        - name: feed-monitor-registry
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      fleet-egress:
+        controller: fleet-egress
+        ports:
+          proxy:
+            port: *port
+          gateway:
+            port: 8791
+    # The container gateway gets none of these.
+    persistence:
+      config:
+        type: configMap
+        name: fleet-egress
+        advancedMounts:
+          fleet-egress:
+            app:
+              - path: /config
+      ca:
+        type: secret
+        name: fleet-egress
+        defaultMode: 0440
+        items:
+          - key: ca
+            path: mitmproxy-ca.pem
+        advancedMounts:
+          fleet-egress:
+            app:
+              - path: /ca
+      credentials:
+        type: custom
+        volumeSpec:
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: fleet-egress-forgejo
+                  items:
+                    # The proxy finds a password by the name of its host.
+                    - key: password
+                      path: git.${SECRET_DOMAIN}
+              - secret:
+                  name: fleet-egress
+                  items:
+                    - key: blocked-hosts
+                      path: blocked-hosts
+        advancedMounts:
+          fleet-egress:
+            app:
+              - path: /credentials
+      tmp:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 64Mi
+        advancedMounts:
+          fleet-egress:
+            app:
+              - path: /tmp

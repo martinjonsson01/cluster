@@ -20,6 +20,16 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
+    # Fleet's egress proxy, which adds the logins, and the way to the git gateway.
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: fleet-egress
+      toPorts:
+        - ports:
+            - port: "8790"
+              protocol: TCP
+            - port: "8791"
+              protocol: TCP
     - toCIDRSet:
         - cidr: 0.0.0.0/0
           except:

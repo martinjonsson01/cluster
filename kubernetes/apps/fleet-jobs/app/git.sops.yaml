@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: fleet-git
+stringData:
+    key: ENC[AES256_GCM,data:wLV2FOlQyranQZjBWrVZBhRjHM++k9kzEjFJJUT7bVZRhV9KxxLHPp5TAC6ExCvBgyuMjsitcwpjNK4Dsmx3C4ggYNJEOFj/ZAOWW4ClhcDz28ja9RvZxNf04nU2yreRSKDD72+Ys62Bov1naov1j/758DeYq0gS6Wsw7GEGIsKeKkIaE1afbRUqHG/oHVVEW66Rk40AUwhW84qtygOg56bAQat5ycSxBX9zo+UTqHauNO32WgZO2anDX1H/a2SmqisUgIQgm9cgr3k8DOb7kRuoKcs7EdoCnOd5jKdBM820CZ2MEXBpZoi0CoGbhlSpoOD3RZQGg1xBCoNv3qLYCmqNswCvnLzjjZAVDVZV0v2hfLDUiiaRFyongsM3S0kIuZJTyzI9qV5VCVwUvuSoM3EkcxPEQPQuKFX3NbOis5xI33kZeKoxyPeESFyK7owb6qvLm2cUrW9kXv76qZ9kPO2y0yW1fOsVUB9GeM1hfskXUP2TkiGBNKypiZHNnaE6O+4Y64SqD3s0RyRKih5D,iv:52s17kuigwxLdtx825DXrP5UrXCPzZuvBW/0p9Wb25w=,tag:fgXlvjGgCrXO961yrqVqeA==,type:str]
+    config: ENC[AES256_GCM,data:8a7pDzyMEq+Qq2G4VWdpSqaTns4Nio+5E+7NlEFpmuNHKP08Jvll1g4qflsNIy2ZXBcr+yCeKrfi0WaiK0WX/AawHQ0jmqVTv0O6KpKoEkyAsXUunKpdhJI0hLD9u9EEOzjOaKCum4/O8hh2krhcncNE7lgZd2atfuUx8d3LUZvw1hkQOD+8EuCC9W3BPZE+VAMovMixutURzX1CPGjyMgxt+EXvJeoCgeeFHpedUmCsmOwccmxT8nHv/bIl9KYdlDohb5ih+vRWYEpGoN0fb8YGZEzcY3+bNJe/54R8FwYN6uNuJvwbxerODFgbZJRLdrdUsiCLliZCJN9zjk3XrIy30faI1xS+jQBTOvanXh2aXqP9uFaIJRMVlf3vEfqS8yHTFGy65tvfTPhm9IZYFaFJyqGaYJF4E/c5TfmJ6qVpCiXZlzgv3zuaQDIJFDXUJTLLIIkorHQqbsJB0kAv2MQaGAR/ehu6KlqEQoJXfFySjgcnwd97XF1u4SxVpCWmuEX7fC3ssJD5IYGg/CQ/pn1ILZ3JLxGEoH+t/7AmwFNNlzM+uhq4a3M5z9V/XwZTI46q01S7Fy7NfuF/KA/qiKbLu0Om583Jw9yIKt8=,iv:jWLCGkDmSrzeIxf5kgRj9dSAeP33k7sviOSCFrAWFmU=,tag:HHniwEYCMenvKYVrtfNj7A==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBVS2xRelJCTm9MQ0hGMmNh
+            OHVRMWIvN0FzOUZLNXhOcDVaQmpwMFJXSVJvClFyK0hlTytFdDZhMitCeG5VTTR0
+            TS9YQ2ZlTFR0NDd1SW1GVTEyaHB5dGsKLS0tIHV5TDY4aFVZYWRJRDl2MXBJUzFG
+            ZTdmZDRQZVpwaXBydS9XNHgwbVVnQWcKdWfW9GRsPMRa8bPrGGZ9Q4NFRlKaMAml
+            +9cbR+kY9hWtrEb56gkeXW/9ZhxVCGwG3TcVm/D8nkgpX+uQFpJZNA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1scuvt8def4hy9nxckwjty642tg2c0vj47svgtmsvqk5xu4055fgq2k6c4a
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-27T15:19:09Z"
+    mac: ENC[AES256_GCM,data:nWt9AuvRXjhlaUfF6BN4duUR8xWTJyXcMZUoMwMl4Ba5veQxNKhqIlJOEZwlZZl3HDl4Nk2RRYueMzSuXKHvmA/2WqUNNuDCVev8qFlmB7ME7xKmj1LXCyqLNb3Db23QQ5PGWo1zv4q70gzr4rBBDFSyhMlKo1PMIarJsKKf8JM=,iv:3IIeisnXKIktSYG6Huc8QjUPbE/e+4G4tt+bj6l8ovA=,tag:jkyRdnOb6E1jXiXYJXnh0Q==,type:str]
+    version: 3.13.3

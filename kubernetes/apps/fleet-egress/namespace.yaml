@@ -1,0 +1,9 @@
+---
+# The egress proxy of Fleet has logins that jobs must not read. fleetd can open a shell in every pod of fleet-jobs, so the
+# proxy is not there.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fleet-egress
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

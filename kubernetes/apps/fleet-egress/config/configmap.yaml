@@ -1,0 +1,17 @@
+---
+# The same rules as on the hosts, see services.fleet-host.egress there. The secret names the hosts that are blocked.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fleet-egress
+data:
+  egress.json: |
+    {
+      "policy": {
+        "writable": ["api.anthropic.com", "git.${SECRET_DOMAIN}"],
+        "blocked": [],
+        "lan": ["git.${SECRET_DOMAIN}"],
+        "forgejo": ["git.${SECRET_DOMAIN}"]
+      },
+      "credentials": {"git.${SECRET_DOMAIN}": "fleet"}
+    }

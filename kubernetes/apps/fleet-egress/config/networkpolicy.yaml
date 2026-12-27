@@ -1,0 +1,56 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# Only jobs use the proxy. It reaches the internet, Forgejo and SSH on the two hosts, but not the user's other services, the
+# nodes or the rest of the home network. Pods and nodes never count as part of an address range.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: fleet-egress
+spec:
+  endpointSelector: {}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: fleet-jobs
+      toPorts:
+        - ports:
+            - port: "8790"
+              protocol: TCP
+            - port: "8791"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    # Forgejo's name leads to this gateway, and Cilium looks at the pod behind its address.
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            gateway.envoyproxy.io/owning-gateway-name: envoy-external
+    # The git gateway on Femto, and on Idea.
+    - toCIDR: [192.168.0.226/32]
+      toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            app.kubernetes.io/name: tailscale
+      toPorts:
+        - ports:
+            - port: "2222"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16

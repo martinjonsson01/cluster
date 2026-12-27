@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: fleet-egress-forgejo
+stringData:
+    password: ENC[AES256_GCM,data:17T8BsH8AiXKxVFtmB7l58zXgxhKuDqbXA89VhfPvhpEt4ppbAa4TU6etJLl7SBpCA==,iv:ecXnuj+APTqZUuckWP79K61T5DFwa2EdAg0lKzV6ewA=,tag:RIOoSybrfnaT9kdviVLYvg==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBUbnd3d3NORndqZlZLd3U0
+            ck9zNEdYUmhHMFducHJoSFYyNmdkSXZqdldVCjZ2cldtMzJna3cyN0M3NnNjYzh1
+            eEpJQWk3SzRyTU5qcmI2QkRMc3pqSFUKLS0tIHNEbHdEdzNEY214SDBQKzc5bGUw
+            WHZIU2lHUUp4NUpjRHhxQ0hMaCsveWcKTdYd65SFJgPguIXRUD3/5IsjAGa/wfom
+            QDgz+8ZWyuq5uBJzw++lAt1AVos85Qx7U8AkWanHz1DTaIGC1JNlRw==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1scuvt8def4hy9nxckwjty642tg2c0vj47svgtmsvqk5xu4055fgq2k6c4a
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-27T15:37:38Z"
+    mac: ENC[AES256_GCM,data:ow5qTpmHI8KT4ElK8KIuWeN97KqzV6t0VN12ZWUIS2skbsu60guGIj7/FdvztyZPAyORTjEoMgJFtrbBNx5tIjl1KkgNjDnbMBRG0BvKZeUw/Ug0h0us6PzIH81jzA7mga7RkTdlr+ZS5hieINccTIZ4S931RjTu2u/ddX5Rp6o=,iv:6qGDgjSHM0QwECZSWAZILmy/tIXZS1V4/hwf9D27VpY=,tag:E9vpWu509XXdXxO1hty0nw==,type:str]
+    version: 3.13.3

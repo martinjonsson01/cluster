@@ -1,0 +1,11 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  # The login for the registry, which has to be in the namespace of the pod.
+  - ../../default/feed-monitor/app/registry-secret.sops.yaml
+  - ./secret.sops.yaml
+  - ./forgejo.sops.yaml
+  - ./configmap.yaml
+  - ./networkpolicy.yaml
