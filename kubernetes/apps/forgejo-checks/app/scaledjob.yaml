@@ -1,0 +1,116 @@
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: forgejo
+spec:
+  secretTargetRef:
+    - parameter: token
+      name: forgejo-checks
+      key: KEDA_TOKEN
+---
+# One pod for each waiting check. It runs that check and goes away.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: checks
+spec:
+  pollingInterval: 5
+  minReplicaCount: 0
+  # The requests below decide how many run at once. The others wait for room.
+  maxReplicaCount: 6
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  triggers:
+    - type: forgejo-runner
+      metadata:
+        address: https://git.${SECRET_DOMAIN}
+        owner: martin
+        repo: fleet
+        labels: nix
+      authenticationRef:
+        name: forgejo
+  jobTargetRef:
+    # A pod that breaks keeps its place while Kubernetes waits longer before each
+    # new try. Without this, KEDA starts a new one every 5 seconds. A check that
+    # fails is no broken pod, because the runner reports it and ends with 0.
+    backoffLimit: 6
+    # A pod that can't start would hold its place forever.
+    activeDeadlineSeconds: 11400
+    template:
+      metadata:
+        labels: &labels
+          checks: fleet
+      spec:
+        restartPolicy: Never
+        priorityClassName: user-low
+        automountServiceAccountToken: false
+        enableServiceLinks: false
+        terminationGracePeriodSeconds: 30
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values: [griffith, guts]
+        topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels: *labels
+        initContainers:
+          - name: runner
+            image: code.forgejo.org/forgejo/runner:12.13.2
+            command: [sh, -c, cp "$(command -v forgejo-runner)" /runner/]
+            volumeMounts:
+              - {name: runner, mountPath: /runner}
+          - name: fill
+            image: nixos/nix:${NIX_VERSION}
+            command: [bash, /scripts/fill.sh]
+            volumeMounts:
+              - {name: runner, mountPath: /runner}
+              - {name: scripts, mountPath: /scripts}
+              - {name: nix, mountPath: /node/nix}
+        containers:
+          - name: check
+            image: nixos/nix:${NIX_VERSION}
+            command: [bash, /scripts/check.sh]
+            workingDir: /work
+            env:
+              - {name: FORGEJO_URL, value: "https://git.${SECRET_DOMAIN}"}
+              - {name: LABEL, value: nix}
+              - {name: STORE_GIB, value: "100"}
+              - name: RUNNER_UUID
+                valueFrom:
+                  secretKeyRef: {name: forgejo-checks, key: RUNNER_UUID}
+            resources:
+              # Measured when all quick checks build again: 19 minutes of CPU
+              # time and 14 GiB at most.
+              requests:
+                cpu: "4"
+                memory: 12Gi
+              limits:
+                memory: 18Gi
+            volumeMounts:
+              - {name: runner, mountPath: /runner}
+              - {name: scripts, mountPath: /scripts}
+              - {name: scripts, mountPath: /config}
+              - {name: token, mountPath: /token}
+              - {name: work, mountPath: /work}
+              - {name: nix, mountPath: /nix}
+        volumes:
+          - name: runner
+            emptyDir: {}
+          - name: work
+            emptyDir: {sizeLimit: 20Gi}
+          - name: scripts
+            configMap: {name: check-scripts}
+          - name: token
+            secret:
+              secretName: forgejo-checks
+              items: [{key: token, path: token}]
+          - name: nix
+            hostPath: {path: /var/lib/forgejo-checks/nix, type: DirectoryOrCreate}

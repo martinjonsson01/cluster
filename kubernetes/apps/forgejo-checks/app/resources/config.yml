@@ -1,0 +1,8 @@
+log:
+  level: info
+runner:
+  timeout: 3h
+cache:
+  enabled: false
+host:
+  workdir_parent: /work/act
