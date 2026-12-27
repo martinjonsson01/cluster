@@ -86,7 +86,7 @@ spec:
               resources:
                 requests:
                   cpu: 500m
-                  memory: 4096M
+                  memory: 1024M
       persistence:
         cache:
           type: persistentVolumeClaim
