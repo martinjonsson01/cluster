@@ -1,0 +1,438 @@
+# Can each sandbox have a Nix store of its own on top of a shared one? README.md says what a pass is.
+# Replace NODE before use. Removing this file from Flux removes all of it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fleet-trial
+  labels:
+    # systemd-nspawn needs a privileged container.
+    pod-security.kubernetes.io/enforce: privileged
+---
+# A bound on what can run here, whatever else goes wrong.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: one-pod
+  namespace: fleet-trial
+spec:
+  hard:
+    pods: "1"
+---
+# Names and the internet. Not the user's services, the API of Kubernetes, the nodes or the home network.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: internet-only
+  namespace: fleet-trial
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: store
+  namespace: fleet-trial
+  labels:
+    # Flux would replace names in braces otherwise.
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+data:
+  # A small system with the nixpkgs of Fleet, because Fleet's own repository needs a login.
+  system.nix: |
+    # Version 2 lacks a file that version 1 has, as a newer system lacks old packages.
+    {version ? 1, nixpkgs ? builtins.fetchTarball {
+      url = "https://github.com/NixOS/nixpkgs/archive/90465a9eff07498f9617c2a97f2a048a421ea0e7.tar.gz";
+      sha256 = "sha256-A6OQcR0uixYqRPYj4NhukmyBaryzfQWWkq9LRHEUMyI=";
+    }}: let
+      pkgs = import nixpkgs {
+        system = "x86_64-linux";
+        config = {};
+        overlays = [];
+      };
+      system = import "${nixpkgs}/nixos/lib/eval-config.nix" {
+        system = "x86_64-linux";
+        modules = [
+          "${nixpkgs}/nixos/modules/profiles/minimal.nix"
+          {
+            boot.isContainer = true;
+            system.stateVersion = "26.05";
+            networking.useDHCP = false;
+            networking.firewall.enable = false;
+            nix.enable = false;
+            users.users.agent = {
+              isNormalUser = true;
+              extraGroups = ["wheel"];
+            };
+            security.sudo.wheelNeedsPassword = false;
+            environment.systemPackages = [pkgs.nix];
+            systemd.services.work = {
+              wantedBy = ["multi-user.target"];
+              after = ["look.service"];
+              path = [pkgs.nix];
+              serviceConfig.User = "agent";
+              serviceConfig.StandardError = "journal+console";
+              script = builtins.readFile ./work.sh;
+            };
+            systemd.services.look = {
+              wantedBy = ["multi-user.target"];
+              path = [pkgs.util-linux pkgs.bash];
+              # So that the agent can say what it found.
+              serviceConfig.ExecStartPre = "+/run/current-system/sw/bin/chmod 777 /result";
+              script = builtins.readFile ./look.sh;
+            };
+          }
+        ];
+      };
+    in
+      pkgs.linkFarm "trial-${toString version}" {
+        only = pkgs.writeText "only-${toString version}" "in version ${toString version}\n";
+        system = system.config.system.build.toplevel;
+        systemd = pkgs.systemd;
+        tools = pkgs.util-linux;
+        nix = pkgs.nix;
+        bash = pkgs.bash;
+        coreutils = pkgs.coreutils;
+        grep = pkgs.gnugrep;
+        find = pkgs.findutils;
+      }
+  # Runs in the sandbox. Each line is a name and a value. It opens files of the
+  # kernel for writing, but writes nothing into them.
+  look.sh: |
+    opens() { if (: > "$1") 2> /dev/null; then echo writable; else echo refused; fi; }
+    {
+      echo "state $(systemctl is-system-running --wait || true)"
+      echo "failed $(systemctl list-units --failed --plain --no-legend | cut -d ' ' -f 1 | tr '\n' ' ')"
+      echo "sysrq $(opens /proc/sysrq-trigger)"
+      echo "store $(opens /nix/store/new)"
+      echo "cgroup $(cat /proc/self/cgroup)"
+      echo "cgroups $(cd /sys/fs/cgroup && echo */)"
+      # find -type b misses a disk that is mounted over a file.
+      echo "disks $(find /dev -exec test -b {} \; -print | wc -l)"
+      # The kernel puts devices such as tunl0 into each new network, for modules that the node has loaded. They are down,
+      # belong to this network alone and lead nowhere. So look for what is up, what belongs to hardware or has its other
+      # end elsewhere, and for a way out.
+      up=""
+      outside=""
+      for device in /sys/class/net/*/; do
+        name=$(basename "$device")
+        if [ $(($(cat "$device/flags") & 1)) = 1 ]; then up="$up$name "; fi
+        link=$(cat "$device/iflink")
+        if [ -e "$device/device" ] || { [ "$link" != 0 ] && [ "$link" != "$(cat "$device/ifindex")" ]; }; then outside="$outside$name "; fi
+      done
+      echo "up $up"
+      echo "outside $outside"
+      echo "routes $({ tail -n +2 /proc/net/route; grep -v ' lo$' /proc/net/ipv6_route; } | wc -l)"
+      echo "internet $(if timeout 5 bash -c '< /dev/tcp/1.1.1.1/443' 2> /dev/null; then echo reached; else echo refused; fi)"
+      echo "links $(cd /sys/class/net && echo *)"
+      echo "sudo $(runuser -u agent -- /run/wrappers/bin/sudo -n id -u 2>&1)"
+      echo "users $(tr -s ' ' < /proc/self/uid_map)"
+      echo "earlier $(cat /home/agent/starts 2> /dev/null | wc -l)"
+      echo x >> /home/agent/starts
+    } > /result/new 2>&1
+    mv /result/new /result/done
+  # Runs in each sandbox as the agent, with the Nix daemon of this sandbox.
+  work.sh: |
+    export NIX_REMOTE=unix:///daemon/socket HOME=/home/agent
+    cd /home/agent
+    . /result/given
+    make() { nix-build "$@" /result/build.nix --argstr bash "$bash" --argstr coreutils "$coreutils" --argstr only "$only"; }
+    if [ "$round" = 1 ]; then make -o keep -A keep --argstr name keep; fi
+    # Nothing keeps this file but the process that has it open.
+    held=$(make --no-out-link -A one --argstr name "held-$round")
+    exec 9< "$held"
+    echo "$held" > /result/held
+    until [ -e /result/collecting ]; do sleep 0.1; done
+    failed=0
+    for n in $(seq 15); do
+      # Builds on another one that nothing but the running build protects, and takes a second.
+      make --no-out-link -A two --argstr name "$round-$n" > /tmp/log 2>&1 || { failed=$((failed + 1)); tail -n 5 /tmp/log >> /result/errors; }
+    done
+    [ -e "$held" ] && open=kept || open=deleted
+    [ "$(cat "$(cat keep)")" = "in version 1" ] && linked=kept || linked=broken
+    echo "$failed failed, open file $open, linked result $linked" > /result/worked.new
+    # In the end the agent breaks its own store, as sudo lets it.
+    if [ "$round" = 2 ]; then
+      {
+        /run/wrappers/bin/sudo -n /run/current-system/sw/bin/mount -o remount,bind,rw /nix/store
+        /run/wrappers/bin/sudo -n rm -f "$only"
+      } > /result/accident 2>&1 || true
+      if [ -e "$only" ]; then echo nothing-lost >> /result/accident; else echo lost-its-own >> /result/accident; fi
+    fi
+    mv /result/worked.new /result/worked
+    sleep infinity
+  build.nix: |
+    {name, bash, coreutils, only}: let
+      build = part: script:
+        derivation {
+          name = "${part}-${name}";
+          system = "x86_64-linux";
+          builder = "${bash}/bin/bash";
+          args = ["-c" script];
+          PATH = "${coreutils}/bin";
+        };
+    in rec {
+      one = build "one" "echo ${name} > $out";
+      two = build "two" "sleep 1; cat ${one} > $out";
+      keep = build "keep" "echo ${builtins.storePath only} > $out";
+    }
+  build.sh: |
+    set -euo pipefail
+    cp /scripts/system.nix /scripts/look.sh /scripts/work.sh /tmp/
+    began=$SECONDS
+    for version in 1 2; do
+      nix-build /tmp/system.nix --argstr version $version --out-link /nix/trial-$version --option sandbox false --cores 2 --max-jobs 1 2>&1 | tail -n 3
+      # A base has exactly what one version needs, and the list of it. The files are the same ones, not copies.
+      base=/nix/base-$version
+      mkdir -p $base/store
+      nix-store --query --requisites /nix/trial-$version > $base/paths
+      while read -r path; do cp -al "$path" $base/store/; done < $base/paths
+      nix-store --dump-db $(cat $base/paths) > $base/registration
+      readlink -f /nix/trial-$version > $base/root
+    done
+    [ -e /nix/trial-1/system/init ] && [ -e /nix/trial-2/system/init ]
+    echo "INFO built in $((SECONDS - began)) s, the first base has $(du -sm /nix/base-1/store | cut -f 1) MiB in $(find /nix/base-1/store | wc -l) files"
+  # Runs in both containers. Each has its sandbox with a store of its own, twice, the second time with a newer base.
+  run.sh: |
+    set -u
+    # nspawn wants both in the container around it.
+    [ -s /etc/machine-id ] || echo 0123456789abcdef0123456789abcdef > /etc/machine-id
+    [ -e /etc/os-release ] || echo ID=trial > /etc/os-release
+    mkdir -p /state/root/usr/bin /state/root/etc /state/root/root /state/root/home /state/own/upper /state/own/work /state/own/var /run/daemon
+    touch /state/root/etc/os-release
+    failures=0
+    for round in 1 2; do
+      /nix/trial-1/tools/bin/unshare --cgroup --mount bash /scripts/round.sh $round
+      failures=$((failures + $?))
+      [ $failures = 0 ] || break
+    done
+    if [ $failures = 0 ]; then echo "TRIAL PASSED"; else echo "TRIAL FAILED with $failures wrong"; fi
+    exit $((failures > 0))
+  round.sh: |
+    set -u
+    export round=$1
+    failures=0
+    check() { if [ "$2" = "$3" ]; then echo "ok    $1: $3"; else echo "WRONG $1: '$3' instead of '$2'"; failures=$((failures + 1)); fi; }
+    said() { grep "^$1" /result/done | cut -d ' ' -f 2-; }
+    # Waits for a file, for so many seconds.
+    wait_for() {
+      until=$((SECONDS + $2))
+      while [ ! -e "$1" ] && [ $SECONDS -lt $until ]; do sleep 0.2; done
+      [ -e "$1" ]
+    }
+    now() { date +%s%3N; }
+    system=$(cat /nix/base-$round/root)
+    export PATH=
+    for tool in tools systemd nix bash coreutils grep find; do PATH=$PATH:/nix/trial-$round/$tool/bin; done
+    PATH=${PATH#:}
+    PATH=$PATH:/bin
+    # In a cgroup namespace of its own, the cgroup of this container is the root.
+    umount /sys/fs/cgroup && mount -t cgroup2 cgroup2 /sys/fs/cgroup || exit 90
+    chmod 777 /result
+    rm -f /result/*
+    cp /scripts/build.nix /result/
+
+    began=$(now)
+    # The newest base is on top. The older one stays, because the sandbox may have built something with it.
+    lower=/nix/base-1/store
+    if [ $round = 2 ]; then lower=/nix/base-2/store:$lower; fi
+    # The rest of /nix is out of reach after this, so all of it is read before.
+    registration=$(mktemp)
+    cp /nix/base-$round/registration "$registration"
+    {
+      echo "round=$round"
+      echo "bash=$(readlink -f /nix/trial-1/bash)"
+      echo "coreutils=$(readlink -f /nix/trial-1/coreutils)"
+      echo "only=$(readlink -f /nix/trial-1/only)"
+    } > /result/given
+    init=$(readlink -f /nix/trial-$round/system)/init
+    PATH=$(for tool in tools systemd nix bash coreutils grep find; do printf %s: "$system/$tool/bin"; done)/bin
+    mount -t overlay overlay -o "lowerdir=$lower,upperdir=/state/own/upper,workdir=/state/own/work" /nix/store || exit 91
+    mount --bind /state/own/var /nix/var || exit 92
+    # The links that a build leaves in the home folder protect its result only if the collector finds them there.
+    mkdir -p /home && mount --bind /state/root/home /home || exit 93
+    export NIX_CONFIG='sandbox = false
+    build-users-group =
+    substituters =
+    min-free = 0'
+    export NIX_REMOTE=local
+    nix-store --load-db < "$registration" || exit 94
+    mkdir -p /nix/var/nix/gcroots
+    ln -sfn "$system" /nix/var/nix/gcroots/base-$round
+    echo "INFO start $round: own store ready after $(($(now) - began)) ms"
+
+    NIX_DAEMON_SOCKET_PATH=/run/daemon/socket nix-daemon > /tmp/daemon 2>&1 &
+    daemon=$!
+    # NixOS makes /var/empty immutable where it can, and Kubernetes couldn't delete the volume then.
+    systemd-nspawn --keep-unit --register=no --link-journal=no --machine=trial --directory=/state/root \
+      --private-network --private-users=no --drop-capability=CAP_MKNOD,CAP_LINUX_IMMUTABLE --kill-signal=SIGRTMIN+3 --console=pipe \
+      --bind-ro=/nix/store --bind=/result --bind=/run/daemon:/daemon "$init" > /tmp/console 2>&1 &
+    pid=$!
+    if ! wait_for /result/done 120 || ! wait_for /result/held 60; then
+      echo "WRONG start $round: not ready. The last lines of the sandbox and of the daemon:"
+      tail -n 30 /tmp/console /tmp/daemon
+      failures=$((failures + 1))
+    else
+      check "failed units" "" "$(said 'failed ')"
+      check "disks of the node" 0 "$(said 'disks ')"
+      check "network devices that are up" "lo " "$(said 'up ')"
+      check "network devices with an end elsewhere" "" "$(said 'outside ')"
+      check "routes" 0 "$(said 'routes ')"
+      check "internet without the proxy" refused "$(said 'internet ')"
+      check "Nix store" refused "$(said 'store ')"
+      echo "INFO network devices: $(said 'links ')"
+      # Collects garbage again and again while the sandbox builds. Only the store of this sandbox can change.
+      deleted=0
+      runs=0
+      touch /result/collecting
+      began=$SECONDS
+      while [ ! -e /result/worked ] && kill -0 $pid 2> /dev/null && [ $((SECONDS - began)) -lt 120 ]; do
+        said=$(nix-store --gc 2>&1) || { echo "WRONG collection: $(echo "$said" | tail -n 2)"; failures=$((failures + 1)); break; }
+        count=$(echo "$said" | grep -oE '^[0-9]+ store paths? deleted' | cut -d ' ' -f 1)
+        deleted=$((deleted + ${count:-0}))
+        runs=$((runs + 1))
+        sleep 0.5
+      done
+      check "builds" "0 failed, open file kept, linked result kept" "$(cat /result/worked 2>&1)"
+      [ ! -e /result/errors ] || tail -n 12 /result/errors
+      [ -e /result/worked ] || { echo "INFO the last lines of the sandbox:"; tail -n 15 /tmp/console; }
+      if [ $deleted -gt 20 ]; then echo "ok    garbage was deleted during the builds: $deleted paths in $runs runs"; else echo "WRONG garbage: only $deleted paths in $runs runs"; failures=$((failures + 1)); fi
+      hidden=$(find /state/own/upper -type c | wc -l)
+      if [ $round = 1 ]; then
+        check "files of the base that are hidden from the sandbox" 0 "$hidden"
+      else
+        check "what the agent deleted with sudo" lost-its-own "$(cat /result/accident 2>&1)"
+        check "files of the base that are hidden from the sandbox after that" 1 "$hidden"
+      fi
+      echo "INFO own part of the store: $(du -sk /state/own/upper | cut -f 1) KiB"
+    fi
+    began=$SECONDS
+    # nspawn passes this on as its --kill-signal, which shuts the system down. Both numbers come from this script.
+    kill -s TERM $pid $daemon
+    while kill -0 $pid 2> /dev/null && [ $((SECONDS - began)) -lt 60 ]; do sleep 0.2; done
+    if kill -0 $pid 2> /dev/null; then
+      echo "WRONG stop $round: still there after 60 s"
+      failures=$((failures + 1))
+      kill -9 $pid
+    fi
+    if [ $round = 1 ]; then
+      if nix-store --verify --check-contents > /tmp/verify 2>&1; then echo "ok    the store is whole"; else echo "WRONG store:"; tail -n 5 /tmp/verify; failures=$((failures + 1)); fi
+    else
+      umount -l /nix/store
+      check "the base after the accident" "in version 1" "$(. /result/given; cat "/nix/base-1/store/$(basename "$only")" 2>&1)"
+    fi
+    exit $failures
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: store
+  namespace: fleet-trial
+  labels:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+spec:
+  backoffLimit: 0
+  # At this limit, Kubernetes deletes the pod with its log. So the steps end before it.
+  activeDeadlineSeconds: 1500
+  template:
+    spec:
+      restartPolicy: Never
+      priorityClassName: user-low
+      nodeSelector:
+        kubernetes.io/hostname: guts
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 20
+      initContainers:
+        # The volume hides the image's own store.
+        - name: fill
+          image: &image nixos/nix:2.36.1
+          command: [sh, -c, "cp -a /nix/. /volume/"]
+          # The limit for storage counts the volumes of the whole pod too.
+          resources: &small
+            requests: {cpu: 100m, memory: 512Mi, ephemeral-storage: 1Mi}
+            limits: {cpu: "2", memory: 3Gi, ephemeral-storage: 10Gi}
+          volumeMounts:
+            - {name: nix, mountPath: /volume}
+        - name: build
+          image: *image
+          command: [timeout, "900", bash, /scripts/build.sh]
+          resources: *small
+          volumeMounts: &mounts
+            - {name: nix, mountPath: /nix}
+            - {name: scripts, mountPath: /scripts}
+      containers:
+        - name: one
+          image: *image
+          # The last command empties the volume, whatever came before.
+          command:
+            - bash
+            - -c
+            - timeout -k 10 500 bash /scripts/run.sh; code=$?; rm -rf /state/*; exit $code
+          securityContext:
+            privileged: true
+          resources:
+            requests: {cpu: 100m, memory: 256Mi, ephemeral-storage: 1Mi}
+            limits: {cpu: "1", memory: 1536Mi, ephemeral-storage: 5Gi}
+          volumeMounts:
+            # Both bases, for both sandboxes.
+            - {name: nix, mountPath: /nix, readOnly: true}
+            - {name: scripts, mountPath: /scripts}
+            - {name: state-one, mountPath: /state}
+            - {name: result-one, mountPath: /result}
+            - {name: run-one, mountPath: /run}
+        - name: two
+          image: *image
+          # The last command empties the volume, whatever came before.
+          command:
+            - bash
+            - -c
+            - timeout -k 10 500 bash /scripts/run.sh; code=$?; rm -rf /state/*; exit $code
+          securityContext:
+            privileged: true
+          resources:
+            requests: {cpu: 100m, memory: 256Mi, ephemeral-storage: 1Mi}
+            limits: {cpu: "1", memory: 1536Mi, ephemeral-storage: 5Gi}
+          volumeMounts:
+            # Both bases, for both sandboxes.
+            - {name: nix, mountPath: /nix, readOnly: true}
+            - {name: scripts, mountPath: /scripts}
+            - {name: state-two, mountPath: /state}
+            - {name: result-two, mountPath: /result}
+            - {name: run-two, mountPath: /run}
+      volumes:
+        # On the disk of the node, but Kubernetes deletes them with the pod.
+        - name: nix
+          emptyDir: {sizeLimit: 8Gi}
+        - name: state-one
+          emptyDir: {sizeLimit: 1Gi}
+        - name: result-one
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: run-one
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
+        - name: state-two
+          emptyDir: {sizeLimit: 1Gi}
+        - name: result-two
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: run-two
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
+        - name: scripts
+          configMap:
+            name: store
