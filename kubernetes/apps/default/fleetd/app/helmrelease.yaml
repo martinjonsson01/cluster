@@ -59,6 +59,13 @@ spec:
               FLEET_PODS_NIX_CONFIG: |
                 min-free = 25000000000
                 max-free = 50000000000
+                extra-substituters = http://nix-cache-pods.default.svc.cluster.local:5751
+                extra-trusted-public-keys = nix-cache-1:/t/68g0WnfbhdsGEZ/iftgMchDBAYrMJl5c3UdWdMj8=
+                connect-timeout = 2
+                download-attempts = 3
+                stalled-download-timeout = 15
+              # What jobs on a node build goes there.
+              FLEET_PODS_CACHE: http://nix-cache-pods.default.svc.cluster.local:5751
               # The databases are on the same disk.
               FLEET_PODS_IO_LIMIT: wbps=200000000
             probes:

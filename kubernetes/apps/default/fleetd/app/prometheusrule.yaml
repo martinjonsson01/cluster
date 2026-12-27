@@ -30,6 +30,16 @@ spec:
           for: 30m
           labels:
             severity: warning
+    - name: fleet-cache
+      rules:
+        - alert: FleetCacheUploadsStuck
+          annotations:
+            summary: What {{ $labels.host }} built has not reached the binary cache for over a day.
+          expr: fleet_cache_oldest_unsent_seconds > 86400
+          # A host that was off sends soon after it is back.
+          for: 1h
+          labels:
+            severity: warning
     - name: fleet-roam
       rules:
         - alert: FleetRoamBackupOld

@@ -83,6 +83,19 @@ spec:
               - {name: FORGEJO_URL, value: "https://git.${SECRET_DOMAIN}"}
               - {name: LABEL, value: fleet}
               - {name: STORE_GIB, value: "100"}
+              # The runner gives these to the steps of the check. A cache that is
+              # off must not fail it.
+              - name: NIX_CONFIG
+                value: |
+                  experimental-features = nix-command flakes
+                  extra-substituters = http://nix-cache-pods.default.svc.cluster.local:5751
+                  extra-trusted-public-keys = nix-cache-1:/t/68g0WnfbhdsGEZ/iftgMchDBAYrMJl5c3UdWdMj8=
+                  fallback = true
+                  connect-timeout = 2
+                  download-attempts = 3
+                  stalled-download-timeout = 15
+              - {name: NIKS3_SERVER_URL, value: "http://nix-cache-pods.default.svc.cluster.local:5751"}
+              - {name: NIKS3_AUTH_TOKEN_FILE, value: /nix-cache/token}
               - name: RUNNER_UUID
                 valueFrom:
                   secretKeyRef: {name: forgejo-checks, key: RUNNER_UUID}
@@ -101,7 +114,14 @@ spec:
               - {name: token, mountPath: /token}
               - {name: work, mountPath: /work}
               - {name: nix, mountPath: /nix}
+              - {name: nix-cache, mountPath: /nix-cache, readOnly: true}
         volumes:
+          # Good only for uploads to the Nix cache, and for an hour.
+          - name: nix-cache
+            projected:
+              defaultMode: 0400
+              sources:
+                - serviceAccountToken: {audience: nix-cache, expirationSeconds: 3600, path: token}
           - name: runner
             emptyDir: {}
           - name: work

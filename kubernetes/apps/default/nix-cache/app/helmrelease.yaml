@@ -22,7 +22,7 @@ spec:
             image: &niks3
               repository: ghcr.io/mic92/niks3
               tag: v1.20.0@sha256:10241355e87df937d0f8a568434b7b2c88a8bb5e23e811dfac624f150da5c14e
-            env:
+            env: &env
               NIKS3_DB:
                 secretKeyRef:
                   name: nix-cache-db-app
@@ -30,7 +30,6 @@ spec:
               NIKS3_API_TOKEN_PATH: /secrets/api-token
               NIKS3_SIGN_KEY_PATHS: /secrets/signing-key
               NIKS3_ENABLE_READ_PROXY: "true"
-              NIKS3_OIDC_CONFIG: /etc/niks3/oidc.json
               NIKS3_S3_ENDPOINT: nix-cache-garage.default.svc.cluster.local:3900
               NIKS3_S3_PUBLIC_URL: https://nix-cache.${SECRET_DOMAIN}
               NIKS3_S3_USE_SSL: "false"
@@ -39,7 +38,7 @@ spec:
               NIKS3_S3_REGION: garage
               NIKS3_S3_ACCESS_KEY_PATH: /secrets/s3-access-key
               NIKS3_S3_SECRET_KEY_PATH: /secrets/s3-secret-key
-            probes:
+            probes: &probes
               liveness: &probe
                 enabled: true
                 custom: true
@@ -72,6 +71,26 @@ spec:
               readOnlyRootFilesystem: true
               capabilities:
                 drop: [ALL]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+      # The same cache for the pods that build. They can't reach the address above, so this one signs URLs of
+      # Garage's service. It is no second container of the pod above, because that would stop with this one.
+      pods:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image: *niks3
+            env:
+              <<: *env
+              NIKS3_S3_PUBLIC_URL: http://nix-cache-garage.default.svc.cluster.local:3900
+              NIKS3_OIDC_CONFIG: /etc/niks3/oidc.json
+            probes: *probes
+            securityContext: *restricted
             resources:
               requests:
                 cpu: 10m
@@ -160,6 +179,11 @@ spec:
         ports:
           http:
             port: 5751
+      pods:
+        controller: pods
+        ports:
+          http:
+            port: 5751
       garage:
         controller: garage
         ports:
@@ -195,17 +219,18 @@ spec:
     configMaps:
       oidc:
         data:
-          # Runs of Forgejo on the main branch of the user's repositories may upload.
-          # Without the scope read here, reading stays open to all.
+          # Fleet's jobs and checks may upload, with a token that Kubernetes makes for their pod and that is good
+          # for nothing else. Without the scope read here, reading stays open to all.
           oidc.json: |
-            {"providers": {"forgejo": {
-              "issuer": "https://git.${SECRET_DOMAIN}/api/actions",
-              "jwks_url": "https://git.${SECRET_DOMAIN}/api/actions/.well-known/keys",
-              "audience": "https://nix-cache.${SECRET_DOMAIN}",
-              "bound_claims": {
-                "repository_owner": ["martin"],
-                "ref": ["refs/heads/master", "refs/heads/main"]
-              },
+            {"providers": {"kubernetes": {
+              "jwks_url": "https://kubernetes.default.svc/openid/v1/jwks",
+              "ca_file": "/kubernetes/ca.crt",
+              "bearer_token_file": "/kubernetes/token",
+              "audience": "nix-cache",
+              "bound_subject": [
+                "system:serviceaccount:fleet-jobs:default",
+                "system:serviceaccount:forgejo-checks:default"
+              ],
               "scopes": ["write"]
             }}}
       garage:
@@ -232,6 +257,10 @@ spec:
             app:
               - path: /secrets
                 readOnly: true
+          pods:
+            app:
+              - path: /secrets
+                readOnly: true
           gc:
             app:
               - path: /secrets/api-token
@@ -250,10 +279,29 @@ spec:
         type: configMap
         identifier: oidc
         advancedMounts:
-          niks3:
+          pods:
             app:
               - path: /etc/niks3/oidc.json
                 subPath: oidc.json
+                readOnly: true
+      # Only to read the keys that Kubernetes signs tokens with.
+      kubernetes:
+        type: custom
+        volumeSpec:
+          projected:
+            defaultMode: 0440
+            sources:
+              - serviceAccountToken:
+                  path: token
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+        advancedMounts:
+          pods:
+            app:
+              - path: /kubernetes
                 readOnly: true
       data:
         existingClaim: nix-cache
