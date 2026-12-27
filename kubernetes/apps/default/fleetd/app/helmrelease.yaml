@@ -48,8 +48,6 @@ spec:
               - guts
               - --node
               - griffith
-              - --prefer
-              - guts
             env:
               FLEET_PODS_NAMESPACE: fleet-jobs
               # The pods use the image of this one.
