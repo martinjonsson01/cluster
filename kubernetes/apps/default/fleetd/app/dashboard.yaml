@@ -183,7 +183,7 @@ data:
           },
           "gridPos": {
             "h": 4,
-            "w": 24,
+            "w": 14,
             "x": 0,
             "y": 4
           },
@@ -218,6 +218,84 @@ data:
                   }
                 ]
               }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "value_and_name",
+            "justifyMode": "center"
+          }
+        },
+        {
+          "id": 7,
+          "type": "stat",
+          "title": "Updates of Fleet",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 10,
+            "x": 14,
+            "y": 4
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max by (host) (fleet_update_failed + 2 * (fleet_update_age_seconds > bool 3600))",
+              "legendFormat": "{{host}}",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "Up to date"
+                    },
+                    "1": {
+                      "text": "Went back"
+                    },
+                    "2": {
+                      "text": "Stuck"
+                    },
+                    "3": {
+                      "text": "Stuck"
+                    }
+                  }
+                }
+              ]
             },
             "overrides": []
           },

@@ -56,3 +56,20 @@ spec:
             severity: warning
           annotations:
             summary: The last check of Pi Roam's backup on {{ $labels.host }} was not good.
+    # Only for Grafana, because no route sends warnings by mail.
+    - name: fleet-update
+      rules:
+        - alert: FleetUpdateFailed
+          expr: max by (host) (fleet_update_failed) == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: The newest version of Fleet did not work on {{ $labels.host }}, which runs the one from before.
+        - alert: FleetUpdateStuck
+          expr: max by (host) (fleet_update_age_seconds) > 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: No look for a new version of Fleet on {{ $labels.host }} got to its end for over an hour.
