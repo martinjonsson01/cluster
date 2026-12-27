@@ -69,6 +69,18 @@ spec:
       roam:
         # Two Roams must never have the same data.
         strategy: Recreate
+        pod:
+          # On another node, the page is gone for a minute longer, because the
+          # volume has to move and the image is not there yet.
+          affinity:
+            nodeAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  preference:
+                    matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: In
+                        values: [griffith]
         containers:
           app:
             image:
