@@ -33,6 +33,10 @@ spec:
       name: fleet-images
       valuesKey: fleet-home
       targetPath: controllers.fleet-home.containers.pulls.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-home
+      targetPath: controllers.fleet-home.containers.work.image.tag
   values:
     controllers:
       fleet-home:
@@ -115,6 +119,21 @@ spec:
                 memory: 128Mi
               limits:
                 memory: 1Gi
+          # The new jobs. They replace those of the container jobs.
+          work:
+            image: *image
+            args:
+              - work
+              - --place
+              - cluster,Cluster,http://fleet-cluster.fleet-work.svc.cluster.local:8793
+            env: *env
+            securityContext: *security
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
     defaultPodOptions:
       imagePullSecrets:
         - name: feed-monitor-registry
@@ -140,6 +159,8 @@ spec:
             port: 8798
           pulls:
             port: 8799
+          work:
+            port: 8794
     persistence:
       state:
         existingClaim: fleet-home
@@ -153,6 +174,13 @@ spec:
             reviews:
               - path: /var/lib/fleet-reviews
                 subPath: reviews
+              # Which sessions there are, and nothing is written there.
+              - path: /var/lib/fleet
+                subPath: fleet
+                readOnly: true
+            work:
+              - path: /var/lib/fleet-work
+                subPath: work
               # Which sessions there are, and nothing is written there.
               - path: /var/lib/fleet
                 subPath: fleet
