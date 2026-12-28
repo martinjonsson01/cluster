@@ -60,6 +60,8 @@ spec:
               # The most that the Nix store on a node takes, in /var/lib/fleet-jobs. When less than min-free of it is left,
               # old builds get deleted until max-free is left.
               FLEET_PODS_STORE_GB: "100"
+              # In GiB, for all jobs of fleetd on a node. The rest is for sandboxes and the jobs in fleet-work.
+              FLEET_PODS_MEMORY_LIMITS: guts=14 griffith=16
               FLEET_PODS_NIX_CONFIG: |
                 min-free = 25000000000
                 max-free = 50000000000
