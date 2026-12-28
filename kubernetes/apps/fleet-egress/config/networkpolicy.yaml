@@ -18,6 +18,9 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: fleet-sandboxes
             app.kubernetes.io/controller: fleet-home
+        - matchLabels:
+            io.kubernetes.pod.namespace: fleet-work
+            app.kubernetes.io/name: fleet-run
       toPorts:
         - ports:
             - port: "8790"

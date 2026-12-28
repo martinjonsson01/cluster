@@ -232,7 +232,8 @@ spec:
               "bound_subject": [
                 "system:serviceaccount:fleet-jobs:default",
                 "system:serviceaccount:forgejo-checks:default",
-                "system:serviceaccount:fleet-sandboxes:default"
+                "system:serviceaccount:fleet-sandboxes:default",
+                "system:serviceaccount:fleet-work:default"
               ],
               "scopes": ["write"]
             }}}
