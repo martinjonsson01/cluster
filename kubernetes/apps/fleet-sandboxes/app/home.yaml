@@ -29,6 +29,10 @@ spec:
       name: fleet-images
       valuesKey: fleet-home
       targetPath: controllers.fleet-home.containers.reviews.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-home
+      targetPath: controllers.fleet-home.containers.pulls.image.tag
   values:
     controllers:
       fleet-home:
@@ -87,6 +91,30 @@ spec:
                 memory: 128Mi
               limits:
                 memory: 1Gi
+          # The new merge queue, on trial beside the one in reviews.
+          pulls:
+            image: *image
+            args:
+              - pulls
+              - --server
+              - https://git.${SECRET_DOMAIN}
+              - --user
+              - fleet
+              - --reviewer
+              - martin
+              - --unreviewed
+              - martin/fleet
+            env:
+              <<: *env
+              # It signs in to Forgejo.
+              https_proxy: http://fleet-egress.fleet-egress.svc.cluster.local:8790
+            securityContext: *security
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
     defaultPodOptions:
       imagePullSecrets:
         - name: feed-monitor-registry
@@ -110,6 +138,8 @@ spec:
             port: 8797
           reviews:
             port: 8798
+          pulls:
+            port: 8799
     persistence:
       state:
         existingClaim: fleet-home
@@ -123,6 +153,13 @@ spec:
             reviews:
               - path: /var/lib/fleet-reviews
                 subPath: reviews
+              # Which sessions there are, and nothing is written there.
+              - path: /var/lib/fleet
+                subPath: fleet
+                readOnly: true
+            pulls:
+              - path: /var/lib/fleet-pulls
+                subPath: pulls
               # Which sessions there are, and nothing is written there.
               - path: /var/lib/fleet
                 subPath: fleet
