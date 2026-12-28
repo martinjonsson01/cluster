@@ -1,0 +1,11 @@
+---
+# Agents' jobs run here, and the programs that start them and keep their files.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fleet-work
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    # A job runs in a sandbox of its own, for which its pod has to be privileged.
+    pod-security.kubernetes.io/enforce: privileged

@@ -1,0 +1,69 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# Looks after the files of the jobs on each node, also of those whose pod is gone. A restart loses nothing.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  # In the namespace of the ConfigMap fleet-images. The pods are in the one below.
+  name: fleet-keeper
+spec:
+  interval: 30m
+  targetNamespace: fleet-work
+  # Otherwise Flux puts the namespace in front of the names.
+  releaseName: fleet-keeper
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  upgrade:
+    remediation:
+      remediateLastFailure: true
+      strategy: rollback
+  valuesFrom:
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-sandbox
+      targetPath: controllers.fleet-keeper.containers.app.image.tag
+  values:
+    controllers:
+      fleet-keeper:
+        type: daemonset
+        containers:
+          app:
+            image:
+              repository: git.${SECRET_DOMAIN}/martin/fleet-sandbox
+            command: [/bin/fleet-keeper]
+            env:
+              FLEET_NODE_FOLDER: /node
+            probes:
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8792
+            securityContext:
+              # The files belong to root and to the user of the sandbox.
+              runAsUser: 0
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+                add: [CHOWN, DAC_OVERRIDE, FOWNER]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
+    defaultPodOptions:
+      imagePullSecrets:
+        - name: feed-monitor-registry
+      automountServiceAccountToken: false
+    persistence:
+      node:
+        type: hostPath
+        hostPath: /var/lib/fleet-work
+        hostPathType: DirectoryOrCreate
+        globalMounts:
+          - path: /node

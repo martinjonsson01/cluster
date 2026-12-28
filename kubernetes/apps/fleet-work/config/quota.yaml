@@ -1,0 +1,12 @@
+---
+# yaml-language-server: $schema=https://kubernetesjsonschema.dev/master/resourcequota-v1.json
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: fleet-work
+spec:
+  hard:
+    # fleet-cluster, fleet-keeper on both nodes, and the jobs.
+    pods: "11"
+    # The limits of both nodes together, see FLEET_NODE_MEMORY_MIB, and 1 GiB for the programs themselves.
+    requests.memory: 21Gi

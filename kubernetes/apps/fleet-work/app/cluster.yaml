@@ -1,0 +1,130 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# Runs the jobs of the agents, each in a pod.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  # In the namespace of the ConfigMap fleet-images. The pod is in the one below.
+  name: fleet-cluster
+spec:
+  interval: 30m
+  targetNamespace: fleet-work
+  # Otherwise Flux puts the namespace in front of the names.
+  releaseName: fleet-cluster
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  upgrade:
+    remediation:
+      remediateLastFailure: true
+      strategy: rollback
+  valuesFrom:
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-sandbox
+      targetPath: controllers.fleet-cluster.containers.app.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-host
+      targetPath: controllers.fleet-cluster.containers.kubernetes.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-sandbox
+      targetPath: global.sandbox
+    # The system of the sandbox around a job, which is in the Nix cache. The CI of the dotfiles names it.
+    - kind: ConfigMap
+      name: fleet-sandbox-system
+      valuesKey: system
+      targetPath: global.system
+  values:
+    controllers:
+      fleet-cluster:
+        # Without a number, so that a stop by hand stays: scaling to 0, and then deleting the pods.
+        replicas: null
+        # Two of them would run a job twice.
+        strategy: Recreate
+        serviceAccount:
+          name: fleet-cluster
+        containers:
+          app:
+            image:
+              repository: git.${SECRET_DOMAIN}/martin/fleet-sandbox
+            command: [/bin/fleet-cluster]
+            env:
+              FLEET_EVENTS: /state/events
+              FLEET_NAMESPACE: fleet-work
+              FLEET_IMAGE: "git.${SECRET_DOMAIN}/martin/fleet-sandbox:{{ .Values.global.sandbox }}"
+              FLEET_SYSTEM: "{{ .Values.global.system }}"
+              FLEET_NODE_FOLDER: /var/lib/fleet-work
+              # The most that one job can have.
+              FLEET_MOST_CORES: "16"
+              FLEET_MOST_MEMORY_MIB: "14336"
+              # As NODE=MIB with spaces between them. Other nodes get no jobs.
+              FLEET_NODE_MEMORY_MIB: guts=6144 griffith=14336
+              # Handed on to the jobs, as the next ones are.
+              FLEET_CORES: "16"
+              FLEET_STORE_GIB: "60"
+              FLEET_RESULTS_GIB: "16"
+              FLEET_NIX_CACHE: http://nix-cache-pods.default.svc.cluster.local:5751
+              FLEET_EGRESS: fleet-egress.fleet-egress.svc.cluster.local:8790
+              FLEET_GATEWAY: fleet-egress.fleet-egress.svc.cluster.local:8791
+              FLEET_HOSTNAME: cluster
+              NIX_CONFIG: |
+                extra-substituters = http://nix-cache-pods.default.svc.cluster.local:5751
+                extra-trusted-public-keys = nix-cache-1:/t/68g0WnfbhdsGEZ/iftgMchDBAYrMJl5c3UdWdMj8=
+                connect-timeout = 2
+                download-attempts = 3
+                stalled-download-timeout = 15
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: &port 8793
+              readiness: *probe
+            securityContext: &security
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources: &resources
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+          kubernetes:
+            image:
+              repository: git.${SECRET_DOMAIN}/martin/fleet-host
+            args: [/bin/kubectl, proxy, --port=8001]
+            securityContext: *security
+            resources: *resources
+    defaultPodOptions:
+      imagePullSecrets:
+        - name: feed-monitor-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+      automountServiceAccountToken: true
+    service:
+      fleet-cluster:
+        controller: fleet-cluster
+        ports:
+          http:
+            port: *port
+    persistence:
+      state:
+        existingClaim: fleet-cluster
+        advancedMounts:
+          fleet-cluster:
+            app:
+              - path: /state
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

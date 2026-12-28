@@ -1,0 +1,39 @@
+---
+# The pods of the jobs use this one, only to fetch their image. They get no token of it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: default
+  annotations:
+    # Kubernetes makes this account itself.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+automountServiceAccountToken: false
+imagePullSecrets:
+  - name: feed-monitor-registry
+---
+# The chart makes the account fleet-cluster. The jobs are privileged pods, so it can do anything on the nodes.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: fleet-cluster
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, create, delete]
+  # On which nodes fleet-keeper should be.
+  - apiGroups: [apps]
+    resources: [daemonsets]
+    resourceNames: [fleet-keeper]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: fleet-cluster
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: fleet-cluster
+subjects:
+  - kind: ServiceAccount
+    name: fleet-cluster

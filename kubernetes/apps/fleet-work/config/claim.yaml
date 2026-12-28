@@ -1,0 +1,14 @@
+---
+# Which runs were accepted. Without it, results that wait on the nodes are deleted after 7 days.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: fleet-cluster
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi
