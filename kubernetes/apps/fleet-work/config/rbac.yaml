@@ -20,6 +20,10 @@ rules:
   - apiGroups: [""]
     resources: [pods]
     verbs: [get, list, create, delete]
+  # So that no job is offered room that the quota would refuse.
+  - apiGroups: [""]
+    resources: [resourcequotas]
+    verbs: [list]
   # On which nodes fleet-keeper should be.
   - apiGroups: [apps]
     resources: [daemonsets]
