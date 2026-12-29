@@ -64,7 +64,8 @@ spec:
               protocol: TCP
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# It has no login, so only fleet-home may call it, which hands out the jobs of the sessions in the cluster.
+# It has no login, so only two may call it: fleet-home, which hands out the jobs of the sessions in the cluster, and fleetd,
+# which passes on those of the hosts.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -78,6 +79,9 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: fleet-sandboxes
             app.kubernetes.io/controller: fleet-home
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/controller: fleetd
       toPorts:
         - ports:
             - port: "8793"
