@@ -48,9 +48,6 @@ spec:
               - --home
               - cluster
               - fleet-home.fleet-sandboxes.svc.cluster.local:8795
-              # Femto and Idea reach these through its SSH connections.
-              - --cluster-jobs
-              - fleet-cluster.fleet-work.svc.cluster.local:8793
               - --node
               - guts
               - --node
