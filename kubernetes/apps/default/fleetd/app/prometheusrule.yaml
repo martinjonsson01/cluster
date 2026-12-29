@@ -82,6 +82,14 @@ spec:
             severity: warning
           annotations:
             summary: The image of Pi Roam's pod is over a month old and misses security fixes. Its tag is in the HelmRelease fleet-roam.
+        - alert: FleetTranscriptsNotCopied
+          # A host copies only at home, so it may be away for a week. Femto takes those of the cluster, and may sleep for a night.
+          expr: fleet_transcripts_copy_age_seconds{host="cluster"} > 86400 or fleet_transcripts_copy_age_seconds > 604800
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: The newest transcripts of {{ $labels.host }} have no second copy.
     # Only for Grafana, because no route sends warnings by mail.
     - name: fleet-update
       rules:
