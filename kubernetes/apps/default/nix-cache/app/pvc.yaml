@@ -12,7 +12,7 @@ spec:
   accessModes: ["ReadWriteOnce"]
   resources:
     requests:
-      storage: 50Gi
+      storage: 200Gi
   storageClassName: longhorn-cache
 ---
 # Garage has to write to its own database to delete anything, so it couldn't
