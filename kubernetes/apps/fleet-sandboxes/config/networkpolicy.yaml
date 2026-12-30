@@ -146,6 +146,15 @@ spec:
               protocol: TCP
             - port: "8798"
               protocol: TCP
+    # Fleet's CI has the system of the sandboxes built by a job here.
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: forgejo-checks
+            checks: fleet
+      toPorts:
+        - ports:
+            - port: "8794"
+              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/part-of: fleet-sandboxes

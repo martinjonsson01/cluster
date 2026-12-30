@@ -1,6 +1,6 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.toolkit.fluxcd.io/ocirepository_v1.json
-# Holds the ConfigMap fleet-sandbox-system. The CI of the dotfiles uploads it once the system is in the Nix cache.
+# Holds the ConfigMap fleet-sandbox-system. The CI of Fleet uploads it once the system is in the Nix cache.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
