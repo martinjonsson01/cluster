@@ -53,6 +53,11 @@ rules:
     resources: [services/proxy]
     resourceNames: ["loki:3100"]
     verbs: [get]
+  # The metrics of all namespaces. Whatever changes Prometheus needs more than get.
+  - apiGroups: [""]
+    resources: [services/proxy]
+    resourceNames: ["kube-prometheus-stack-prometheus:9090"]
+    verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
