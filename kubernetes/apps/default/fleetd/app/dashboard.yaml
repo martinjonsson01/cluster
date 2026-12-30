@@ -598,8 +598,8 @@ data:
         {
           "id": 9,
           "type": "bargauge",
-          "title": "Checks that needed a second try in the last 20 batches",
-          "description": "A check in this list is flaky or close to the limit of 3 minutes. Fix it or remove it.",
+          "title": "The slowest checks of the last 20 good batches",
+          "description": "The most that each check took on the clock. Every merge waits for the slowest one.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -617,7 +617,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "max by (check) (fleet_gate_second_tries)",
+              "expr": "topk(8, max by (check) (fleet_gate_check_seconds{time=\"clock\"}))",
               "legendFormat": "{{check}}",
               "instant": true
             }
@@ -625,7 +625,7 @@ data:
           "fieldConfig": {
             "defaults": {
               "min": 0,
-              "max": 20,
+              "unit": "s",
               "noValue": "none"
             },
             "overrides": []
