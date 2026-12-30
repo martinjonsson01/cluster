@@ -37,4 +37,5 @@ data:
   RESTARTS: "4"
   # A name in the SSH configuration above. That host keeps a copy of the transcripts, and its mirror takes them to the NAS.
   FLEET_TRANSCRIPTS_TO: Femto
-  FLEET_HOSTS: '{"Femto": ["ssh", "-F", "/ssh/config", "Femto", "fleet-pi"], "Idea": ["ssh", "-F", "/ssh/config", "Idea", "fleet-pi"]}'
+  # Once a session has its sandbox on one of these, its name has to stay. Without it, no session gets a sandbox.
+  FLEET_HOSTS: '{"Femto": ["ssh", "-F", "/ssh/config", "Femto", "fleet-pi"], "Idea": ["ssh", "-F", "/ssh/config", "Idea", "fleet-pi"], "Cluster": ["fleet-host", "call", "http://fleet-host.fleet-sandboxes.svc.cluster.local:8795", "fleet-pi"]}'
