@@ -1,0 +1,61 @@
+---
+# yaml-language-server: $schema=https://kubernetesjsonschema.dev/master/job-batch-v1.json
+# Tells the SSD of guts once which blocks of /var are free, and shows its SMART log before and after. It writes no file.
+# To be removed once it has run.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: trim-guts
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: guts
+      containers:
+        - name: trim
+          # The image of smartctl-exporter, which is on the node already.
+          image: quay.io/prometheuscommunity/smartctl-exporter:v0.14.0@sha256:cfe22c36d7d2fac48ebf619707305acb65eb0fb670656eb80f356e606d782bc1
+          command:
+            - sh
+            - -c
+            - |
+              smart() { smartctl -x /dev/nvme0 | grep -v -i "serial number"; }
+              temperature() { smartctl -A /dev/nvme0 | awk '/^Temperature:/ { print $2 }'; }
+              smart
+              # In steps of 64 GiB with pauses, so that other I/O gets its turn. It ends early if the disk is slow.
+              step=0
+              while [ $step -lt 30 ]; do
+                degrees=$(temperature)
+                began=$(date +%s)
+                fstrim -v -o $((step * 64))GiB -l 64GiB /host-var || exit 1
+                took=$(($(date +%s) - began))
+                echo "$(date -u +%T) step $step took $took s at $degrees degrees"
+                if [ $took -gt 30 ]; then echo "stopped: the disk is slow"; exit 1; fi
+                step=$((step + 1))
+                sleep 10
+              done
+              smart
+          securityContext:
+            # For smartctl and fstrim, which need the device and CAP_SYS_ADMIN.
+            privileged: true
+            runAsUser: 0
+            readOnlyRootFilesystem: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: var
+              mountPath: /host-var
+              readOnly: true
+      volumes:
+        - name: var
+          hostPath:
+            path: /var
+            type: Directory

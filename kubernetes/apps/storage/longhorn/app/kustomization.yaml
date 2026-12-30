@@ -6,3 +6,4 @@ resources:
   - ./httproute.yaml
   - ./prometheusrule.yaml
   - ./daily-backup.yaml
+  - ./trim-guts.yaml
