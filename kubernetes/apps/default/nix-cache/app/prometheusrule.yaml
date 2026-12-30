@@ -8,21 +8,18 @@ spec:
   groups:
     - name: nix-cache
       rules:
+        # Longhorn counts what was ever written until a trim, so this can be more than the files take.
         - alert: NixCacheAlmostFull
           annotations:
-            summary: The volume {{ $labels.persistentvolumeclaim }} is over 80 % full. The comment at the job gc in the HelmRelease of nix-cache says how to free space.
-          expr: |-
-            max by (persistentvolumeclaim) (
-              kubelet_volume_stats_used_bytes{namespace="default", persistentvolumeclaim=~"nix-cache(-garage-db)?"}
-              / kubelet_volume_stats_capacity_bytes{namespace="default", persistentvolumeclaim=~"nix-cache(-garage-db)?"}
-            ) > 0.8
-          for: 10m
+            summary: The volume of the Nix cache takes over 190 of its 200 GiB. xilo should keep it at 150 GiB, and its log tells what its cleanup did.
+          expr: max(longhorn_volume_actual_size_bytes{pvc="nix-cache-xilo"}) > 190 * 1024 * 1024 * 1024
+          for: 30m
           labels:
             severity: warning
-        - alert: NixCacheCleanupOld
+        - alert: NixCacheAway
           annotations:
-            summary: The Nix cache has had no cleanup for more than 26 hours, so it only grows.
-          expr: time() - kube_cronjob_status_last_successful_time{namespace="default", cronjob="nix-cache-gc"} > 26 * 3600
-          for: 5m
+            summary: The Nix cache has not answered for 15 minutes. Builds go on without it, but new versions of Roam and of the sandboxes can't be fetched.
+          expr: kube_deployment_status_replicas_available{namespace="default", deployment="nix-cache-xilo"} == 0
+          for: 15m
           labels:
             severity: warning

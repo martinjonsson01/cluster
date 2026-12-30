@@ -1,7 +1,6 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
-# The binary cache of the user's Nix hosts. niks3 signs and serves the paths, and
-# Garage stores them. Clients upload straight to Garage, with URLs that niks3 signs.
+# The binary cache of the user's Nix hosts and of the pods that build. xilo signs, stores and serves the paths.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -21,10 +20,6 @@ spec:
       name: fleet-images
       valuesKey: fleet-xilo
       targetPath: controllers.xilo.containers.keep.image.tag
-    - kind: ConfigMap
-      name: fleet-images
-      valuesKey: fleet-xilo
-      targetPath: controllers.copy.initContainers.tools.image.tag
     # The system of the sandboxes. Without it in the cache, none could start on a new node.
     - kind: ConfigMap
       name: fleet-sandbox-system
@@ -32,42 +27,38 @@ spec:
       targetPath: global.system
   values:
     controllers:
-      # Takes the place of all others here once it has what runs.
       xilo:
         forceRename: nix-cache-xilo
         annotations:
           reloader.stakater.com/auto: "true"
         # Its database has one writer.
         strategy: Recreate
-        pod:
-          imagePullSecrets:
-            - name: feed-monitor-registry
         containers:
           app:
-            image: &xilo
+            image: &image
               repository: git.${SECRET_DOMAIN}/martin/fleet-xilo
             args: [serve, --config, /etc/xilo/xilo.yaml]
             probes:
-              liveness: &xiloProbe
+              liveness: &probe
                 enabled: true
                 custom: true
                 spec:
                   httpGet:
                     path: /healthz
-                    port: &xiloPort 5751
+                    port: &port 5751
                   timeoutSeconds: 5
                   failureThreshold: 6
-              readiness: *xiloProbe
+              readiness: *probe
               startup:
                 enabled: true
                 custom: true
                 spec:
                   httpGet:
                     path: /healthz
-                    port: *xiloPort
+                    port: *port
                   periodSeconds: 2
                   failureThreshold: 150
-            securityContext: &xiloSecurity
+            securityContext: &security
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities:
@@ -80,233 +71,22 @@ spec:
                 memory: 1Gi
           # Names what has to stay although nobody fetches it for a long time.
           keep:
-            image: *xilo
+            image: *image
             command: [/bin/fleet-cache-keep-named]
             env:
               FLEET_CACHE_URL: http://127.0.0.1:5751
               KEEP: "/nix/store/{{ .Values.global.system }}"
-            securityContext: *xiloSecurity
+            securityContext: *security
             resources:
               requests:
                 cpu: 10m
                 memory: 16Mi
               limits:
                 memory: 64Mi
-      # Brings xilo what runs now and can't be built where it is needed.
-      copy:
-        type: cronjob
-        cronjob:
-          schedule: "*/10 * * * *"
-          concurrencyPolicy: Forbid
-          backoffLimit: 0
-          failedJobsHistory: 1
-          successfulJobsHistory: 1
-        pod:
-          imagePullSecrets:
-            - name: feed-monitor-registry
-        initContainers:
-          tools:
-            image: *xilo
-            command: [/bin/cp, /bin/xilo, /tools/xilo]
-            securityContext: *xiloSecurity
-            resources: &small
-              requests:
-                cpu: 10m
-                memory: 64Mi
-              limits:
-                memory: 1Gi
-        containers:
-          app:
-            # Its user may write to its Nix store.
-            image:
-              repository: git.${SECRET_DOMAIN}/martin/fleet-roam
-              tag: 9c19574@sha256:8752aceb1030d1f9cd8efe64734e57e7566af7c344f98637a262854799e1e2c6
-            command: [/bin/bash, /scripts/copy.sh]
-            env:
-              HOME: /tmp
-              OLD: http://nix-cache-pods.default.svc.cluster.local:5751
-              NEW: http://nix-cache-xilo.default.svc.cluster.local:5751
-              KEY: nix-cache-1:/t/68g0WnfbhdsGEZ/iftgMchDBAYrMJl5c3UdWdMj8=
-              TOKEN_FILE: /secrets/api-token
-              PATHS: >-
-                /nix/store/{{ .Values.global.system }}
-                /nix/store/rysf1ikhmlflj70y6dd8zh7pzssxpmvs-fleet-roam-runtime
-                /nix/store/pg9bwjlzj2xlnpd8ki0915v4z00xnjg5-fleet-roam-parts
-                /nix/store/nynxb5qi9ndxzf8c1vzixvvg1zfzsyas-nixos-system-unnamed-26.05pre-git
-                /nix/store/hl9v9mablny1yj4ndh8sj6ixpnky3bad-fleet-roam-runtime
-                /nix/store/0sfd65avnmffcy2na48gsv8ayrqx2lcv-fleet-roam-parts
-                /nix/store/ddsvrnb3ivgxsk9f907681xlzwqn2rx5-fleet-roam-cluster
-                /nix/store/3p39axs26d1m4csz3jdfscgj8j5l2ssw-fleet-roam-cluster
-                /nix/store/pabyk8r9wh0pwsbwypbkfvl9y8vqcsig-fleet-roam-runtime
-                /nix/store/swa9dnn10c8zmzqcv9q2pc3rqnv3dhl4-fleet-roam-parts
-                /nix/store/8fdjcnmd9ipkf48wdwz7qi37nln8460x-xilo-0-unstable-2026-12-28
-            securityContext:
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop: [ALL]
-            resources:
-              requests:
-                cpu: 100m
-                memory: 256Mi
-                ephemeral-storage: 12Gi
-              limits:
-                memory: 2Gi
-                ephemeral-storage: 25Gi
-      niks3:
-        annotations:
-          reloader.stakater.com/auto: "true"
-        containers:
-          app:
-            image: &niks3
-              repository: ghcr.io/mic92/niks3
-              tag: v1.20.0@sha256:10241355e87df937d0f8a568434b7b2c88a8bb5e23e811dfac624f150da5c14e
-            env: &env
-              NIKS3_DB:
-                secretKeyRef:
-                  name: nix-cache-db-app
-                  key: uri
-              NIKS3_API_TOKEN_PATH: /secrets/api-token
-              NIKS3_SIGN_KEY_PATHS: /secrets/signing-key
-              NIKS3_ENABLE_READ_PROXY: "true"
-              NIKS3_S3_ENDPOINT: nix-cache-garage.default.svc.cluster.local:3900
-              NIKS3_S3_PUBLIC_URL: https://nix-cache.${SECRET_DOMAIN}
-              NIKS3_S3_USE_SSL: "false"
-              NIKS3_S3_BUCKET: &bucket nar-store
-              NIKS3_S3_BUCKET_LOOKUP: path
-              NIKS3_S3_REGION: garage
-              NIKS3_S3_ACCESS_KEY_PATH: /secrets/s3-access-key
-              NIKS3_S3_SECRET_KEY_PATH: /secrets/s3-secret-key
-            probes: &probes
-              liveness: &probe
-                enabled: true
-                custom: true
-                spec:
-                  # niks3 stores this file only when it starts, so it has to start
-                  # again after Garage has lost its data.
-                  httpGet:
-                    path: /nix-cache-info
-                    port: 5751
-                  timeoutSeconds: 5
-                  failureThreshold: 6
-              readiness:
-                enabled: true
-                custom: true
-                spec:
-                  httpGet:
-                    path: /readyz
-                    port: 5751
-                  timeoutSeconds: 3
-              startup:
-                <<: *probe
-                spec:
-                  httpGet:
-                    path: /healthz
-                    port: 5751
-                  periodSeconds: 5
-                  failureThreshold: 60
-            securityContext: &restricted
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities:
-                drop: [ALL]
-            resources:
-              requests:
-                cpu: 10m
-                memory: 64Mi
-              limits:
-                memory: 512Mi
-      # The same cache for the pods that build. They can't reach the address above, so this one signs URLs of
-      # Garage's service. It is no second container of the pod above, because that would stop with this one.
-      pods:
-        annotations:
-          reloader.stakater.com/auto: "true"
-        # The new pod is ready before the old one ends, because running jobs and checks fetch from it.
-        strategy: RollingUpdate
-        containers:
-          app:
-            image: *niks3
-            env:
-              <<: *env
-              NIKS3_S3_PUBLIC_URL: http://nix-cache-garage.default.svc.cluster.local:3900
-              NIKS3_OIDC_CONFIG: /etc/niks3/oidc.json
-            probes: *probes
-            securityContext: *restricted
-            resources:
-              requests:
-                cpu: 10m
-                memory: 64Mi
-              limits:
-                memory: 512Mi
-      garage:
-        annotations:
-          reloader.stakater.com/auto: "true"
-        # Its database has one writer.
-        strategy: Recreate
-        containers:
-          app:
-            image:
-              repository: docker.io/dxflrs/garage
-              tag: v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
-            command: [/garage, server, --single-node, --default-bucket]
-            env:
-              GARAGE_DEFAULT_BUCKET: *bucket
-              GARAGE_DEFAULT_ACCESS_KEY:
-                secretKeyRef:
-                  name: nix-cache-secret
-                  key: s3-access-key
-              GARAGE_DEFAULT_SECRET_KEY:
-                secretKeyRef:
-                  name: nix-cache-secret
-                  key: s3-secret-key
-              GARAGE_RPC_SECRET:
-                secretKeyRef:
-                  name: nix-cache-secret
-                  key: garage-rpc-secret
-            probes:
-              liveness:
-                enabled: true
-              readiness:
-                enabled: true
-              startup:
-                enabled: true
-            securityContext: *restricted
-            resources:
-              requests:
-                cpu: 10m
-                memory: 128Mi
-              limits:
-                memory: 1Gi
-      gc:
-        # Drops what nobody pushed for 30 days. An object goes one run later, once
-        # two runs found it unused. To free space at once, run in a niks3 pod:
-        #   /bin/niks3 gc --server-url http://localhost:5751 --auth-token-path /secrets/api-token \
-        #     --older-than 168h --failed-uploads-older-than 1s --force
-        # Garage frees the disk about 10 minutes later.
-        type: cronjob
-        cronjob:
-          schedule: "41 */6 * * *"
-          concurrencyPolicy: Forbid
-          backoffLimit: 1
-          failedJobsHistory: 1
-          successfulJobsHistory: 1
-        containers:
-          app:
-            image: *niks3
-            command:
-              - /bin/niks3
-              - gc
-              - --server-url=http://nix-cache-niks3.default.svc.cluster.local:5751
-              - --auth-token-path=/secrets/api-token
-              - --older-than=720h
-            securityContext: *restricted
-            resources:
-              requests:
-                cpu: 10m
-                memory: 32Mi
-              limits:
-                memory: 256Mi
     defaultPodOptions:
       automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: feed-monitor-registry
       securityContext:
         runAsNonRoot: true
         runAsUser: 2000
@@ -314,26 +94,13 @@ spec:
         fsGroup: 2000
         fsGroupChangePolicy: OnRootMismatch
     service:
-      xilo:
+      # The pods that build know this name, and Roam's pod would have to start anew for another one.
+      pods:
+        forceRename: nix-cache-pods
         controller: xilo
         ports:
           http:
-            port: 5751
-      niks3:
-        controller: niks3
-        ports:
-          http:
-            port: 5751
-      pods:
-        controller: pods
-        ports:
-          http:
-            port: 5751
-      garage:
-        controller: garage
-        ports:
-          s3:
-            port: 3900
+            port: *port
     route:
       app:
         hostnames:
@@ -343,102 +110,26 @@ spec:
             namespace: network
             sectionName: https
         rules:
-          # The signed URLs of uploads. The prefix is the name of the bucket.
-          - matches:
-              - path:
-                  type: PathPrefix
-                  value: /nar-store
-            backendRefs:
-              - identifier: garage
-                port: 3900
           - backendRefs:
-              - identifier: niks3
-                port: 5751
-    serviceMonitor:
-      niks3:
-        serviceName: nix-cache-niks3
-        endpoints:
-          - port: http
-            path: /metrics
-            interval: 1m
-    configMaps:
-      oidc:
-        data:
-          # Fleet's jobs and checks may upload, with a token that Kubernetes makes for their pod and that is good
-          # for nothing else. Without the scope read here, reading stays open to all.
-          oidc.json: |
-            {"providers": {"kubernetes": {
-              "jwks_url": "https://kubernetes.default.svc/openid/v1/jwks",
-              "ca_file": "/kubernetes/ca.crt",
-              "bearer_token_file": "/kubernetes/token",
-              "audience": "nix-cache",
-              "bound_subject": [
-                "system:serviceaccount:fleet-jobs:default",
-                "system:serviceaccount:forgejo-checks:default",
-                "system:serviceaccount:fleet-sandboxes:default",
-                "system:serviceaccount:fleet-work:default"
-              ],
-              "scopes": ["write"]
-            }}}
-      garage:
-        data:
-          garage.toml: |
-            metadata_dir = "/meta"
-            data_dir = "/data"
-            db_engine = "lmdb"
-            replication_factor = 1
-            # niks3 uploads compressed files.
-            compression_level = "none"
-            rpc_bind_addr = "127.0.0.1:3901"
-            rpc_public_addr = "127.0.0.1:3901"
-            [s3_api]
-            s3_region = "garage"
-            api_bind_addr = "0.0.0.0:3900"
+              - identifier: pods
+                port: *port
     persistence:
+      config:
+        type: configMap
+        name: nix-cache-xilo
+        globalMounts:
+          - path: /etc/xilo
+            readOnly: true
       secrets:
         type: secret
         name: nix-cache-secret
         defaultMode: 0440
-        advancedMounts:
-          niks3:
-            app:
-              - path: /secrets
-                readOnly: true
-          pods:
-            app:
-              - path: /secrets
-                readOnly: true
-          xilo:
-            app:
-              - path: /secrets
-                readOnly: true
-          copy:
-            app:
-              - path: /secrets
-                readOnly: true
-          gc:
-            app:
-              - path: /secrets/api-token
-                subPath: api-token
-                readOnly: true
-      config:
-        type: configMap
-        identifier: garage
-        advancedMounts:
-          garage:
-            app:
-              - path: /etc/garage.toml
-                subPath: garage.toml
-                readOnly: true
-      oidc:
-        type: configMap
-        identifier: oidc
-        advancedMounts:
-          pods:
-            app:
-              - path: /etc/niks3/oidc.json
-                subPath: oidc.json
-                readOnly: true
+        items:
+          - {key: signing-key, path: signing-key}
+          - {key: api-token, path: api-token}
+        globalMounts:
+          - path: /secrets
+            readOnly: true
       # Only to read the keys that Kubernetes signs tokens with.
       kubernetes:
         type: custom
@@ -453,60 +144,14 @@ spec:
                   items:
                     - key: ca.crt
                       path: ca.crt
-        advancedMounts:
-          pods:
-            app:
-              - path: /kubernetes
-                readOnly: true
-          xilo:
-            app:
-              - path: /kubernetes
-                readOnly: true
+        globalMounts:
+          - path: /kubernetes
+            readOnly: true
       data:
-        existingClaim: nix-cache
-        advancedMounts:
-          garage:
-            app:
-              - path: /data
-      xilo:
         existingClaim: nix-cache-xilo
-        advancedMounts:
-          xilo:
-            app:
-              - path: /data
-      xilo-config:
-        type: configMap
-        name: nix-cache-xilo
-        advancedMounts:
-          xilo:
-            app:
-              - path: /etc/xilo
-                readOnly: true
-      copy-script:
-        type: configMap
-        name: nix-cache-copy
-        advancedMounts:
-          copy:
-            app:
-              - path: /scripts
-                readOnly: true
-      copy-tools:
+        globalMounts:
+          - path: /data
+      tmp:
         type: emptyDir
-        advancedMounts:
-          copy:
-            tools: &tools
-              - path: /tools
-            app: *tools
-      xilo-tmp:
-        type: emptyDir
-        advancedMounts:
-          xilo:
-            app: &tmp
-              - path: /tmp
-            keep: *tmp
-      meta:
-        existingClaim: nix-cache-garage-db
-        advancedMounts:
-          garage:
-            app:
-              - path: /meta
+        globalMounts:
+          - path: /tmp

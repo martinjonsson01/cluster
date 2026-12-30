@@ -98,8 +98,8 @@ spec:
                   connect-timeout = 2
                   download-attempts = 3
                   stalled-download-timeout = 15
-              - {name: NIKS3_SERVER_URL, value: "http://nix-cache-pods.default.svc.cluster.local:5751"}
-              - {name: NIKS3_AUTH_TOKEN_FILE, value: /nix-cache/token}
+              - {name: FLEET_CACHE_URL, value: "http://nix-cache-pods.default.svc.cluster.local:5751"}
+              - {name: FLEET_CACHE_TOKEN_FILE, value: /nix-cache/token}
               - name: RUNNER_UUID
                 valueFrom:
                   secretKeyRef: {name: forgejo-checks, key: RUNNER_UUID}

@@ -24,8 +24,6 @@ spec:
   dependsOn:
     - name: longhorn
       namespace: flux-system
-    - name: cnpg
-      namespace: flux-system
-    # The tag of the image of xilo.
+    # The tag of the image.
     - name: fleet-images
       namespace: flux-system

@@ -35,6 +35,8 @@ metadata:
 data:
   # Raise this to restart Roam.
   RESTARTS: "4"
+  # Roam tells this cache once an hour which versions of itself it still needs.
+  FLEET_CACHE_URL: http://nix-cache-pods.default.svc.cluster.local:5751
   # A name in the SSH configuration above. That host keeps a copy of the transcripts, and its mirror takes them to the NAS.
   FLEET_TRANSCRIPTS_TO: Femto
   # Once a session has its sandbox on one of these, its name has to stay, or that session can't use it.

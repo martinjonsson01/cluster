@@ -266,10 +266,6 @@ The software I run in my home cluster.
     <td><a href="kubernetes/apps/default/nix-cache/app/helmrelease.yaml">nix-cache</a></td>
   </tr>
   <tr>
-    <td><code>Cluster</code></td>
-    <td><a href="kubernetes/apps/default/nix-cache/app/postgresql.yaml">nix-cache-db</a></td>
-  </tr>
-  <tr>
     <td><code>HelmRelease</code></td>
     <td><a href="kubernetes/apps/kube-system/node-feature-discovery/app/helmrelease.yaml">node-feature-discovery</a></td>
   </tr>

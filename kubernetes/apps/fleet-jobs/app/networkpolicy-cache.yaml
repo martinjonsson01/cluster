@@ -8,22 +8,13 @@ metadata:
 spec:
   endpointSelector: {}
   egress:
-    # The Nix cache, and Garage for the URLs that it signs.
+    # The Nix cache.
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: default
             app.kubernetes.io/name: nix-cache
-            app.kubernetes.io/controller: pods
+            app.kubernetes.io/controller: xilo
       toPorts:
         - ports:
             - port: "5751"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: default
-            app.kubernetes.io/name: nix-cache
-            app.kubernetes.io/controller: garage
-      toPorts:
-        - ports:
-            - port: "3900"
               protocol: TCP

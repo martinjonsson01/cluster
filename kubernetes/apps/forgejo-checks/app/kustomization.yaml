@@ -5,7 +5,6 @@ kind: Kustomization
 resources:
   - ./secret.sops.yaml
   - ./scaledjob.yaml
-  - ./xilo-proof.yaml
 configMapGenerator:
   - name: check-scripts
     files:
