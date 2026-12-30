@@ -68,6 +68,15 @@ spec:
         - ports:
             - port: "8800"
               protocol: TCP
+    # The memory that all agents share.
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: fleet-memory
+      toPorts:
+        - ports:
+            - port: "8801"
+              protocol: TCP
     # The Nix cache, and Garage for the URLs that it signs.
     - toEndpoints:
         - matchLabels:

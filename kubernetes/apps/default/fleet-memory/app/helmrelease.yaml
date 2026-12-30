@@ -1,7 +1,8 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
 # The memory that the agents of all Fleet hosts share. It connects to each host
-# over SSH, as fleetd does, and opens no port.
+# over SSH, as fleetd does. Sandboxes in the cluster have no host, so `sessions`
+# is one more client of the server, with a copy of its own, and `port` leads to it.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -22,6 +23,14 @@ spec:
       name: fleet-images
       valuesKey: fleet-memory
       targetPath: controllers.fleet-memory.containers.app.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-memory
+      targetPath: controllers.fleet-memory.containers.sessions.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-memory
+      targetPath: controllers.fleet-memory.containers.port.image.tag
   values:
     controllers:
       fleet-memory:
@@ -31,18 +40,41 @@ spec:
         strategy: Recreate
         containers:
           app:
-            image:
+            image: &image
               repository: git.${SECRET_DOMAIN}/martin/fleet-memory
             args:
               - --data
               - /data
               - --connect
-              - ssh -F /ssh/config
+              - fleet-memory-connect
               - --host
               - femto
               - --host
               - idea
+              - --host
+              - cluster
+            securityContext: &locked
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources: &resources
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+          sessions:
+            image: *image
+            args: [sessions, /data/cluster]
+            securityContext: *locked
+            resources: *resources
+          port:
+            image: *image
+            args: [port, "8801"]
             securityContext:
+              # The service lets its own user change notes, so nobody may come to it as that one.
+              runAsUser: 2001
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities:
@@ -50,9 +82,15 @@ spec:
             resources:
               requests:
                 cpu: 10m
-                memory: 64Mi
+                memory: 16Mi
               limits:
-                memory: 512Mi
+                memory: 128Mi
+    service:
+      fleet-memory:
+        controller: fleet-memory
+        ports:
+          memory:
+            port: 8801
     defaultPodOptions:
       imagePullSecrets:
         # Reads every package of the same Forgejo account.
@@ -66,23 +104,34 @@ spec:
     persistence:
       data:
         existingClaim: fleet-memory
+        advancedMounts:
+          fleet-memory:
+            app: &data
+              - path: /data
+            sessions: *data
+      sockets:
+        type: emptyDir
         globalMounts:
-          - path: /data
+          - path: /run/memory
       ssh:
         type: configMap
         name: fleetd-ssh
-        globalMounts:
-          - path: /ssh/config
-            subPath: config
-          - path: /ssh/known_hosts
-            subPath: known_hosts
+        advancedMounts:
+          fleet-memory:
+            app:
+              - path: /ssh/config
+                subPath: config
+              - path: /ssh/known_hosts
+                subPath: known_hosts
       key:
         type: secret
         name: fleetd-secret
         defaultMode: 0440
-        globalMounts:
-          - path: /ssh/key
-            subPath: key
+        advancedMounts:
+          fleet-memory:
+            app:
+              - path: /ssh/key
+                subPath: key
       tmp:
         type: emptyDir
         globalMounts:

@@ -104,6 +104,8 @@ spec:
               FLEET_HOME: fleet-home.fleet-sandboxes.svc.cluster.local
               # Where they search the transcripts of all hosts.
               FLEET_ARCHIVE: fleet-transcripts.default.svc.cluster.local:8800
+              # Where they reach the memory that all agents share.
+              FLEET_SHARED_MEMORY: fleet-memory.default.svc.cluster.local:8801
               FLEET_HOSTNAME: cluster
               # Only handed on to the sandboxes, as FLEET_SYSTEM, FLEET_NIX_CACHE, FLEET_EGRESS and FLEET_GATEWAY are.
               # fleet-host itself needs nothing but Kubernetes.
