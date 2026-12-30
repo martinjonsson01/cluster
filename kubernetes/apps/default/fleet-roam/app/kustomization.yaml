@@ -8,3 +8,4 @@ resources:
   - ./configmap.yaml
   - ./helmrelease.yaml
   - ./previews.yaml
+  - ./transcripts.yaml

@@ -1,0 +1,50 @@
+---
+# The archive of all transcripts fetches those of Roam from here, see nix/roam/pod/README.md of the Fleet repository.
+apiVersion: v1
+kind: Service
+metadata:
+  name: fleet-roam-transcripts
+spec:
+  selector:
+    app.kubernetes.io/instance: fleet-roam
+    app.kubernetes.io/controller: roam
+  ports:
+    - name: rsync
+      port: 8810
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# The transcripts can hold passwords, and their port has no login, so only the archive may read them.
+# The page, the previews and the metrics stay open: with enableDefaultDeny off, Cilium adds a rule that allows all the rest.
+# The policy engine of Cilium 1.19.2 said so for pods of other namespaces, nodes, the gateway and callers from outside.
+# To take it back, delete this policy. Then every pod can read the transcripts, so take the Service away too.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: fleet-roam-transcripts
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: fleet-roam
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingressDeny:
+    - fromEndpoints:
+        - matchExpressions:
+            - key: io.kubernetes.pod.namespace
+              operator: NotIn
+              values: [default]
+        - matchExpressions:
+            - key: io.kubernetes.pod.namespace
+              operator: In
+              values: [default]
+            - key: app.kubernetes.io/name
+              operator: NotIn
+              values: [fleet-transcripts]
+      toPorts: &transcripts
+        - ports:
+            - port: "8810"
+              protocol: TCP
+    # The selectors above only match pods.
+    - fromEntities: [world, host, remote-node, kube-apiserver, ingress, health, init, unmanaged]
+      toPorts: *transcripts
