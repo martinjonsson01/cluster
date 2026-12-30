@@ -96,7 +96,7 @@ spec:
               FLEET_NAMESPACE: fleet-sandboxes
               FLEET_IMAGE: "git.${SECRET_DOMAIN}/martin/fleet-sandbox:{{ .Values.global.sandbox }}"
               FLEET_SYSTEM: "{{ .Values.global.system }}"
-              FLEET_PER_NODE: "2"
+              FLEET_PER_NODE: "6"
               FLEET_NIX_CACHE: http://nix-cache-pods.default.svc.cluster.local:5751
               FLEET_EGRESS: fleet-egress.fleet-egress.svc.cluster.local:8790
               FLEET_GATEWAY: fleet-egress.fleet-egress.svc.cluster.local:8791
