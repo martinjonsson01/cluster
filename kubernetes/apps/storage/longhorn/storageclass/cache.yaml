@@ -15,6 +15,3 @@ allowVolumeExpansion: true
 volumeBindingMode: WaitForFirstConsumer
 metadata:
   name: longhorn-cache
-  annotations:
-    # The parameters of a class can't be changed, so Flux has to make it again. Its volumes stay as they are.
-    kustomize.toolkit.fluxcd.io/force: enabled
