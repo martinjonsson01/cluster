@@ -10,3 +10,4 @@ resources:
   - ./gateway.sops.yaml
   - ./configmap.yaml
   - ./networkpolicy.yaml
+  - ./rbac.yaml

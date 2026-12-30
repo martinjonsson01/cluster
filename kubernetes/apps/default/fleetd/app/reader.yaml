@@ -1,5 +1,5 @@
 ---
-# Sessions of Fleet read the cluster with this account. Its token goes into the egress
+# Sessions of Fleet use the cluster with this account. Its token goes into the egress
 # proxy of their host, so no session sees it.
 apiVersion: v1
 kind: ServiceAccount
@@ -18,55 +18,16 @@ metadata:
     kubernetes.io/service-account.name: fleet-reader
 type: kubernetes.io/service-account-token
 ---
-# Everything in namespaces except secrets, roles and running commands.
+# Agents may run any kubectl command, as the user decided. The egress proxy refuses to read Secrets, because a role can only
+# add rights.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: fleet-reader-view
+  name: fleet-agents-admin
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: view
-subjects:
-  - kind: ServiceAccount
-    name: fleet-reader
-    namespace: default
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  name: fleet-reader
-rules:
-  # Without helm.toolkit.fluxcd.io, because Flux writes values from Secrets into HelmReleases, where
-  # everyone who can read them sees them.
-  - apiGroups:
-      - longhorn.io
-      - postgresql.cnpg.io
-      - image.toolkit.fluxcd.io
-      - kustomize.toolkit.fluxcd.io
-      - notification.toolkit.fluxcd.io
-      - source.toolkit.fluxcd.io
-    resources: ["*"]
-    verbs: [get, list, watch]
-  # The logs of pods that are gone. Loki has no login, so this shows the logs of all namespaces.
-  - apiGroups: [""]
-    resources: [services/proxy]
-    resourceNames: ["loki:3100"]
-    verbs: [get]
-  # The metrics of all namespaces. Whatever changes Prometheus needs more than get.
-  - apiGroups: [""]
-    resources: [services/proxy]
-    resourceNames: ["kube-prometheus-stack-prometheus:9090"]
-    verbs: [get]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  name: fleet-reader
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: fleet-reader
+  name: cluster-admin
 subjects:
   - kind: ServiceAccount
     name: fleet-reader

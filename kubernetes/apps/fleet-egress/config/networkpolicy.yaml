@@ -1,7 +1,7 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# Only jobs use the proxy. It reaches the internet, Forgejo and SSH on the two hosts, but not the user's other services, the
-# nodes or the rest of the home network. Pods and nodes never count as part of an address range.
+# Only jobs use the proxy. It reaches the internet, Forgejo, the API of Kubernetes and SSH on the two hosts, but not the
+# user's other services, the rest of the nodes or of the home network. Pods and nodes never count as part of an address range.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -41,6 +41,12 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: network
             gateway.envoyproxy.io/owning-gateway-name: envoy-external
+    # The API of Kubernetes, at the address that its nodes share. Cilium doesn't know it as that of a node.
+    - toCIDR: [192.168.0.109/32]
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
     # The git gateway on Femto, and on Idea.
     - toCIDR: [192.168.0.226/32]
       toPorts:

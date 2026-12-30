@@ -13,5 +13,6 @@ data:
         "lan": ["git.${SECRET_DOMAIN}"],
         "forgejo": ["git.${SECRET_DOMAIN}"]
       },
-      "credentials": {"git.${SECRET_DOMAIN}": "fleet"}
+      "credentials": {"git.${SECRET_DOMAIN}": "fleet"},
+      "cluster": {"host": "kubernetes.default.svc", "port": 6443}
     }

@@ -1,0 +1,22 @@
+---
+# Agents use the cluster with this account. The proxy adds its token, so no sandbox or job sees it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fleet-egress
+automountServiceAccountToken: false
+---
+# Agents may run any kubectl command, as the user decided. The egress proxy refuses to read Secrets, because a role can only
+# add rights.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: fleet-egress-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: fleet-egress
+    namespace: fleet-egress

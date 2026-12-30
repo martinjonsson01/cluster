@@ -34,6 +34,8 @@ spec:
       fleet-egress:
         annotations:
           reloader.stakater.com/auto: "true"
+        serviceAccount:
+          name: fleet-egress
         containers:
           app:
             image:
@@ -94,6 +96,10 @@ spec:
       imagePullSecrets:
         # Reads every package of the same Forgejo account.
         - name: feed-monitor-registry
+      # Sandboxes use the same name and port on every host, but the Service of this name has another port.
+      hostAliases:
+        - ip: 192.168.0.109
+          hostnames: [kubernetes.default.svc]
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -155,6 +161,14 @@ spec:
                   items:
                     - key: blocked-hosts
                       path: blocked-hosts
+              # For kubectl of the agents. Kubernetes replaces the token before it ends.
+              - serviceAccountToken:
+                  path: cluster-token
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: cluster-ca.crt
         advancedMounts:
           fleet-egress:
             app:

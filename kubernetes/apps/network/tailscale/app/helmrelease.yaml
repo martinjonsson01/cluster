@@ -90,7 +90,7 @@ spec:
               runAsUser: 1000
               runAsGroup: 1000
             resources: *resources
-          # Lets sandboxes on Idea read the API of Kubernetes away from home. A route to
+          # Lets sandboxes on Idea use the API of Kubernetes away from home. A route to
           # its address would open all other ports there too, such as that of Talos.
           kubernetes-api:
             image:
