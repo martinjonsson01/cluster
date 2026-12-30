@@ -125,7 +125,8 @@ spec:
                 drop: [ALL]
             resources:
               requests:
-                cpu: 100m
+                # Its weight beside the checks of CI and the jobs on the same node. It uses up to 3 cores, and people wait for it.
+                cpu: 2
                 memory: 2Gi
                 ephemeral-storage: 3Gi
               # No limit of the CPU: at a start, the workers of all sessions load
