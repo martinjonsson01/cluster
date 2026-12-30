@@ -24,7 +24,8 @@ data:
         {
           "id": 1,
           "type": "stat",
-          "title": "Pull requests merged in 7 days",
+          "title": "Merged pull requests, last 7 days",
+          "description": "Only a pull request whose session is known has phases. The facts begin on 26 December 2026.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -42,7 +43,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum(increase(fleet_pull_requests_total{outcome=\"merged\"}[7d]))",
+              "expr": "(sum (fleet_pull_requests_total{outcome=\"merged\"}) - ((sum (fleet_pull_requests_total{outcome=\"merged\"} offset 7d)) or sum (fleet_pull_requests_total{outcome=\"merged\"}) * 0))",
               "legendFormat": "Merged"
             },
             {
@@ -51,13 +52,14 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum(increase(fleet_pull_phase_seconds_count{phase=\"all\",exact=\"yes\"}[7d]))",
+              "expr": "(sum (fleet_pull_phase_seconds_count{phase=\"all\"}) - ((sum (fleet_pull_phase_seconds_count{phase=\"all\"} offset 7d)) or sum (fleet_pull_phase_seconds_count{phase=\"all\"}) * 0))",
               "legendFormat": "With known phases"
             }
           ],
           "fieldConfig": {
             "defaults": {
               "unit": "none",
+              "min": 0,
               "decimals": 0,
               "color": {
                 "mode": "fixed",
@@ -75,13 +77,13 @@ data:
             "textMode": "value_and_name",
             "colorMode": "value",
             "graphMode": "none"
-          },
-          "description": "Only a pull request whose session is known has phases."
+          }
         },
         {
           "id": 2,
-          "type": "timeseries",
-          "title": "Time from the begin of the work to the merge, over 7 days",
+          "type": "stat",
+          "title": "Lead time of pull requests, last 7 days",
+          "description": "From the start of the work to the merge, estimated from a histogram. fleet-search --facts has the exact times.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -99,8 +101,8 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "histogram_quantile(0.5, sum by (le) (increase(fleet_pull_phase_seconds_bucket{phase=\"all\",exact=\"yes\"}[7d])))",
-              "legendFormat": "Half took at most"
+              "expr": "histogram_quantile(0.5, (sum by (le) (fleet_pull_phase_seconds_bucket{phase=\"all\"}) - ((sum by (le) (fleet_pull_phase_seconds_bucket{phase=\"all\"} offset 7d)) or sum by (le) (fleet_pull_phase_seconds_bucket{phase=\"all\"}) * 0)))",
+              "legendFormat": "p50"
             },
             {
               "refId": "B",
@@ -108,64 +110,42 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "histogram_quantile(0.9, sum by (le) (increase(fleet_pull_phase_seconds_bucket{phase=\"all\",exact=\"yes\"}[7d])))",
-              "legendFormat": "Nine in ten took at most"
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "s",
-              "min": 0
-            },
-            "overrides": []
-          },
-          "description": "Estimated from a histogram. fleet-search --facts has the exact times."
-        },
-        {
-          "id": 3,
-          "type": "timeseries",
-          "title": "Where the time goes: mean per merged pull request, over 7 days",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "h": 10,
-            "w": 24,
-            "x": 0,
-            "y": 9
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              },
-              "expr": "sum by (phase) (increase(fleet_pull_phase_seconds_sum{phase!~\"all|idle\",exact=\"yes\"}[7d])) / scalar(sum(increase(fleet_pull_phase_seconds_count{phase=\"all\",exact=\"yes\"}[7d])))",
-              "legendFormat": "{{phase}}"
+              "expr": "histogram_quantile(0.9, (sum by (le) (fleet_pull_phase_seconds_bucket{phase=\"all\"}) - ((sum by (le) (fleet_pull_phase_seconds_bucket{phase=\"all\"} offset 7d)) or sum by (le) (fleet_pull_phase_seconds_bucket{phase=\"all\"}) * 0)))",
+              "legendFormat": "p90"
             }
           ],
           "fieldConfig": {
             "defaults": {
               "unit": "s",
               "min": 0,
-              "custom": {
-                "stacking": {
-                  "mode": "normal"
-                },
-                "fillOpacity": 60,
-                "lineWidth": 0
+              "decimals": 1,
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
               }
             },
             "overrides": []
           },
-          "description": "queue: waits for its merge. working: its agents do something. testing: a job runs. machine: a job waits for a machine. review: open, and nothing else happens. Time in which nothing happened before it was opened is left out, because sessions can sleep for days."
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name",
+            "colorMode": "value",
+            "graphMode": "area",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 32
+            }
+          }
         },
         {
-          "id": 4,
+          "id": 3,
           "type": "stat",
           "title": "Age of the facts",
+          "description": "When each source was last read completely.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -183,13 +163,14 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "time() - fleet_facts_read_timestamp_seconds",
+              "expr": "time() - max by (source) (fleet_facts_read_timestamp_seconds)",
               "legendFormat": "{{source}}"
             }
           ],
           "fieldConfig": {
             "defaults": {
               "unit": "s",
+              "min": 0,
               "color": {
                 "mode": "thresholds"
               },
@@ -221,19 +202,19 @@ data:
           }
         },
         {
-          "id": 5,
-          "type": "timeseries",
-          "title": "Waits of more than an hour, per day",
-          "description": "A session, or one of its subagents, sent its model nothing for more than an hour and then went on.",
+          "id": 4,
+          "type": "bargauge",
+          "title": "Mean time per merged pull request by phase, last 7 days",
+          "description": "queue: waits for its merge. working: its agents do something. testing: a job runs. machine: a job waits for a machine. review: open, and nothing else happens. Time in which nothing happened before it was opened is left out, because sessions can sleep for days.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
-            "h": 8,
-            "w": 8,
+            "h": 7,
+            "w": 24,
             "x": 0,
-            "y": 19
+            "y": 9
           },
           "targets": [
             {
@@ -242,7 +223,62 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum by (agent) (increase(fleet_session_late_context_tokens_count[1d]))",
+              "expr": "sort_desc((sum by (phase) (fleet_pull_phase_seconds_sum{phase!~\"all|idle\"}) - ((sum by (phase) (fleet_pull_phase_seconds_sum{phase!~\"all|idle\"} offset 7d)) or sum by (phase) (fleet_pull_phase_seconds_sum{phase!~\"all|idle\"}) * 0)) / scalar((sum (fleet_pull_phase_seconds_count{phase=\"all\"}) - ((sum (fleet_pull_phase_seconds_count{phase=\"all\"} offset 7d)) or sum (fleet_pull_phase_seconds_count{phase=\"all\"}) * 0))))",
+              "legendFormat": "{{phase}}",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "min": 0,
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "sizing": "manual",
+            "minVizHeight": 16,
+            "maxVizHeight": 20,
+            "text": {
+              "titleSize": 12,
+              "valueSize": 14
+            },
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          }
+        },
+        {
+          "id": 5,
+          "type": "stat",
+          "title": "Waits of more than an hour, last 7 days",
+          "description": "How often a session, or one of its subagents, sent its model nothing for more than an hour and then went on.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 5,
+            "w": 8,
+            "x": 0,
+            "y": 16
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum by (agent) (fleet_session_late_context_tokens_count) - ((sum by (agent) (fleet_session_late_context_tokens_count offset 7d)) or sum by (agent) (fleet_session_late_context_tokens_count) * 0))",
               "legendFormat": "{{agent}}"
             }
           ],
@@ -250,27 +286,43 @@ data:
             "defaults": {
               "unit": "none",
               "min": 0,
+              "decimals": 0,
               "color": {
-                "mode": "palette-classic"
+                "mode": "fixed",
+                "fixedColor": "blue"
               }
             },
             "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name",
+            "colorMode": "value",
+            "graphMode": "area",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 32
+            }
           }
         },
         {
           "id": 6,
-          "type": "timeseries",
-          "title": "Context after a wait of more than an hour, over 7 days",
-          "description": "Tokens of the prompt. The prompt cache keeps it for an hour.",
+          "type": "stat",
+          "title": "Context after such waits, last 7 days",
+          "description": "Tokens of the prompt that ended the wait. The prompt cache keeps a prompt for an hour.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
-            "h": 8,
+            "h": 5,
             "w": 8,
             "x": 8,
-            "y": 19
+            "y": 16
           },
           "targets": [
             {
@@ -279,8 +331,8 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "histogram_quantile(0.5, sum by (le) (increase(fleet_session_late_context_tokens_bucket[7d])))",
-              "legendFormat": "Half had at most"
+              "expr": "histogram_quantile(0.5, (sum by (le) (fleet_session_late_context_tokens_bucket) - ((sum by (le) (fleet_session_late_context_tokens_bucket offset 7d)) or sum by (le) (fleet_session_late_context_tokens_bucket) * 0)))",
+              "legendFormat": "p50"
             },
             {
               "refId": "B",
@@ -288,35 +340,51 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "histogram_quantile(0.9, sum by (le) (increase(fleet_session_late_context_tokens_bucket[7d])))",
-              "legendFormat": "Nine in ten had at most"
+              "expr": "histogram_quantile(0.9, (sum by (le) (fleet_session_late_context_tokens_bucket) - ((sum by (le) (fleet_session_late_context_tokens_bucket offset 7d)) or sum by (le) (fleet_session_late_context_tokens_bucket) * 0)))",
+              "legendFormat": "p90"
             }
           ],
           "fieldConfig": {
             "defaults": {
               "unit": "short",
               "min": 0,
+              "decimals": 1,
               "color": {
-                "mode": "palette-classic"
+                "mode": "fixed",
+                "fixedColor": "blue"
               }
             },
             "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name",
+            "colorMode": "value",
+            "graphMode": "area",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 32
+            }
           }
         },
         {
           "id": 7,
-          "type": "timeseries",
-          "title": "Tokens after such waits, per day",
-          "description": "How many tokens the model had to read again.",
+          "type": "stat",
+          "title": "Tokens after such waits, last 7 days",
+          "description": "How many tokens of these prompts the prompt cache still had.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
-            "h": 8,
+            "h": 5,
             "w": 8,
             "x": 16,
-            "y": 19
+            "y": 16
           },
           "targets": [
             {
@@ -325,8 +393,8 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum(increase(fleet_session_late_context_tokens_sum[1d])) - sum(increase(fleet_session_late_cached_tokens_sum[1d]))",
-              "legendFormat": "Not in the cache any more"
+              "expr": "(sum (fleet_session_late_context_tokens_sum) - ((sum (fleet_session_late_context_tokens_sum offset 7d)) or sum (fleet_session_late_context_tokens_sum) * 0)) - (sum (fleet_session_late_cached_tokens_sum) - ((sum (fleet_session_late_cached_tokens_sum offset 7d)) or sum (fleet_session_late_cached_tokens_sum) * 0))",
+              "legendFormat": "Cache miss"
             },
             {
               "refId": "B",
@@ -334,42 +402,51 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum(increase(fleet_session_late_cached_tokens_sum[1d]))",
-              "legendFormat": "Still in the cache"
+              "expr": "(sum (fleet_session_late_cached_tokens_sum) - ((sum (fleet_session_late_cached_tokens_sum offset 7d)) or sum (fleet_session_late_cached_tokens_sum) * 0))",
+              "legendFormat": "Cache hit"
             }
           ],
           "fieldConfig": {
             "defaults": {
               "unit": "short",
               "min": 0,
+              "decimals": 1,
               "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "stacking": {
-                  "mode": "normal"
-                },
-                "fillOpacity": 60,
-                "lineWidth": 0
+                "mode": "fixed",
+                "fixedColor": "blue"
               }
             },
             "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name",
+            "colorMode": "value",
+            "graphMode": "area",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 32
+            }
           }
         },
         {
           "id": 8,
-          "type": "timeseries",
-          "title": "Tokens per hour",
+          "type": "stat",
+          "title": "Tokens, last 7 days",
           "description": "cache_read costs far less than the other kinds.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
-            "h": 8,
+            "h": 5,
             "w": 12,
             "x": 0,
-            "y": 27
+            "y": 21
           },
           "targets": [
             {
@@ -378,7 +455,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum by (kind) (increase(fleet_session_tokens_total[1h]))",
+              "expr": "(sum by (kind) (fleet_session_tokens_total) - ((sum by (kind) (fleet_session_tokens_total offset 7d)) or sum by (kind) (fleet_session_tokens_total) * 0))",
               "legendFormat": "{{kind}}"
             }
           ],
@@ -386,27 +463,43 @@ data:
             "defaults": {
               "unit": "short",
               "min": 0,
+              "decimals": 1,
               "color": {
-                "mode": "palette-classic"
+                "mode": "fixed",
+                "fixedColor": "blue"
               }
             },
             "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name",
+            "colorMode": "value",
+            "graphMode": "area",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 32
+            }
           }
         },
         {
           "id": 9,
-          "type": "timeseries",
-          "title": "Context of each request, over a day",
+          "type": "stat",
+          "title": "Context per request, last 7 days",
           "description": "Tokens of the prompt, without subagents.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
-            "h": 8,
+            "h": 5,
             "w": 12,
             "x": 12,
-            "y": 27
+            "y": 21
           },
           "targets": [
             {
@@ -415,8 +508,8 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "histogram_quantile(0.5, sum by (le) (increase(fleet_session_context_tokens_bucket{agent=\"main\"}[1d])))",
-              "legendFormat": "Half had at most"
+              "expr": "histogram_quantile(0.5, (sum by (le) (fleet_session_context_tokens_bucket{agent=\"main\"}) - ((sum by (le) (fleet_session_context_tokens_bucket{agent=\"main\"} offset 7d)) or sum by (le) (fleet_session_context_tokens_bucket{agent=\"main\"}) * 0)))",
+              "legendFormat": "p50"
             },
             {
               "refId": "B",
@@ -424,8 +517,8 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "histogram_quantile(0.9, sum by (le) (increase(fleet_session_context_tokens_bucket{agent=\"main\"}[1d])))",
-              "legendFormat": "Nine in ten had at most"
+              "expr": "histogram_quantile(0.9, (sum by (le) (fleet_session_context_tokens_bucket{agent=\"main\"}) - ((sum by (le) (fleet_session_context_tokens_bucket{agent=\"main\"} offset 7d)) or sum by (le) (fleet_session_context_tokens_bucket{agent=\"main\"}) * 0)))",
+              "legendFormat": "p90"
             },
             {
               "refId": "C",
@@ -433,26 +526,42 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "histogram_quantile(0.99, sum by (le) (increase(fleet_session_context_tokens_bucket{agent=\"main\"}[1d])))",
-              "legendFormat": "99 in 100 had at most"
+              "expr": "histogram_quantile(0.99, (sum by (le) (fleet_session_context_tokens_bucket{agent=\"main\"}) - ((sum by (le) (fleet_session_context_tokens_bucket{agent=\"main\"} offset 7d)) or sum by (le) (fleet_session_context_tokens_bucket{agent=\"main\"}) * 0)))",
+              "legendFormat": "p99"
             }
           ],
           "fieldConfig": {
             "defaults": {
               "unit": "short",
               "min": 0,
+              "decimals": 1,
               "color": {
-                "mode": "palette-classic"
+                "mode": "fixed",
+                "fixedColor": "blue"
               }
             },
             "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name",
+            "colorMode": "value",
+            "graphMode": "area",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 32
+            }
           }
         },
         {
           "id": 10,
           "type": "bargauge",
           "title": "Text that tools put into contexts",
-          "description": "Over the chosen time. What a script got from its calls counts for the tool that ran the script.",
+          "description": "Over the chosen time. What a script got from its calls counts for codemode, as far as the script returned it.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -461,7 +570,7 @@ data:
             "h": 10,
             "w": 8,
             "x": 0,
-            "y": 35
+            "y": 26
           },
           "targets": [
             {
@@ -470,10 +579,9 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "topk(12, sum by (tool) (increase(fleet_session_tool_bytes_total[$__range])))",
+              "expr": "topk(12, (sum by (tool) (fleet_session_tool_bytes_total) - ((sum by (tool) (fleet_session_tool_bytes_total offset $__range)) or sum by (tool) (fleet_session_tool_bytes_total) * 0)) > 0)",
               "legendFormat": "{{tool}}",
-              "instant": true,
-              "format": "time_series"
+              "instant": true
             }
           ],
           "fieldConfig": {
@@ -490,6 +598,13 @@ data:
           "options": {
             "orientation": "horizontal",
             "displayMode": "basic",
+            "sizing": "manual",
+            "minVizHeight": 16,
+            "maxVizHeight": 20,
+            "text": {
+              "titleSize": 12,
+              "valueSize": 14
+            },
             "reduceOptions": {
               "calcs": [
                 "lastNotNull"
@@ -510,7 +625,7 @@ data:
             "h": 10,
             "w": 8,
             "x": 8,
-            "y": 35
+            "y": 26
           },
           "targets": [
             {
@@ -519,10 +634,9 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "topk(12, sum by (server) (label_replace(increase(fleet_session_tool_calls_total{tool=~\"mcp__.+\"}[$__range]), \"server\", \"$1\", \"tool\", \"mcp__(.+?)__.*\")))",
+              "expr": "topk(12, sum by (server) (label_replace((sum by (tool) (fleet_session_tool_calls_total{tool=~\"mcp__.+\"}) - ((sum by (tool) (fleet_session_tool_calls_total{tool=~\"mcp__.+\"} offset $__range)) or sum by (tool) (fleet_session_tool_calls_total{tool=~\"mcp__.+\"}) * 0)), \"server\", \"$1\", \"tool\", \"mcp__(.+?)__.*\")) > 0)",
               "legendFormat": "{{server}}",
-              "instant": true,
-              "format": "time_series"
+              "instant": true
             }
           ],
           "fieldConfig": {
@@ -539,6 +653,13 @@ data:
           "options": {
             "orientation": "horizontal",
             "displayMode": "basic",
+            "sizing": "manual",
+            "minVizHeight": 16,
+            "maxVizHeight": 20,
+            "text": {
+              "titleSize": 12,
+              "valueSize": 14
+            },
             "reduceOptions": {
               "calcs": [
                 "lastNotNull"
@@ -559,7 +680,7 @@ data:
             "h": 10,
             "w": 8,
             "x": 16,
-            "y": 35
+            "y": 26
           },
           "targets": [
             {
@@ -568,10 +689,9 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "topk(12, sum by (kind, name) (increase(fleet_session_prompt_bytes_total[$__range])))",
+              "expr": "topk(12, (sum by (kind, name) (fleet_session_prompt_bytes_total) - ((sum by (kind, name) (fleet_session_prompt_bytes_total offset $__range)) or sum by (kind, name) (fleet_session_prompt_bytes_total) * 0)) > 0)",
               "legendFormat": "{{name}} ({{kind}})",
-              "instant": true,
-              "format": "time_series"
+              "instant": true
             }
           ],
           "fieldConfig": {
@@ -588,6 +708,13 @@ data:
           "options": {
             "orientation": "horizontal",
             "displayMode": "basic",
+            "sizing": "manual",
+            "minVizHeight": 16,
+            "maxVizHeight": 20,
+            "text": {
+              "titleSize": 12,
+              "valueSize": 14
+            },
             "reduceOptions": {
               "calcs": [
                 "lastNotNull"
