@@ -83,7 +83,7 @@ spec:
                 custom: true
                 spec:
                   httpGet:
-                    path: /ledger
+                    path: /jobs
                     port: &port 8791
               readiness: *probe
             securityContext:
