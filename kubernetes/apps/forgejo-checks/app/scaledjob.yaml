@@ -58,7 +58,8 @@ spec:
                 - matchExpressions:
                     - key: kubernetes.io/hostname
                       operator: In
-                      values: [griffith, guts]
+                      # Without griffith until its disk is quick again, because Roam runs there and stands still with it.
+                      values: [guts]
         topologySpreadConstraints:
           - maxSkew: 1
             topologyKey: kubernetes.io/hostname

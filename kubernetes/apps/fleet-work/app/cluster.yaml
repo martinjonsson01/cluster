@@ -61,7 +61,8 @@ spec:
               FLEET_MOST_CORES: "16"
               FLEET_MOST_MEMORY_MIB: "14336"
               # As NODE=MIB with spaces between them. Other nodes get no jobs.
-              FLEET_NODE_MEMORY_MIB: guts=6144 griffith=14336
+              # Had griffith=14336 too. Without it until its disk is quick again, because Roam runs there and stands still with it.
+              FLEET_NODE_MEMORY_MIB: guts=6144
               # Handed on to the jobs, as the next ones are.
               FLEET_CORES: "16"
               FLEET_STORE_GIB: "60"
