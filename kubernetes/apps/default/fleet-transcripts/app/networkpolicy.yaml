@@ -1,0 +1,28 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# The archive has no login, so only fleetd, which leads the hosts here, the sandboxes and Prometheus may ask it.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: fleet-transcripts
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: fleet-transcripts
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: fleetd
+        - matchLabels:
+            io.kubernetes.pod.namespace: fleet-sandboxes
+            app.kubernetes.io/part-of: fleet-sandboxes
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: prometheus
+      toPorts:
+        - ports:
+            - port: "8800"
+              protocol: TCP
+    # For the probes.
+    - fromEntities: [host, health]

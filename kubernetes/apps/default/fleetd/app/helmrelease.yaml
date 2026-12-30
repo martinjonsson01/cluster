@@ -51,6 +51,8 @@ spec:
               # Femto and Idea reach these through its SSH connections.
               - --cluster-jobs
               - fleet-cluster.fleet-work.svc.cluster.local:8793
+              - --transcripts
+              - fleet-transcripts.default.svc.cluster.local:8800
               - --node
               - guts
               - --node

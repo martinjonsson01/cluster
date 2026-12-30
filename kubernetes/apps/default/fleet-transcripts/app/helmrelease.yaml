@@ -1,0 +1,114 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# The transcripts of all Fleet hosts. It fetches them over SSH, as fleetd connects,
+# and answers fleet-search. It has no login, see networkpolicy.yaml.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: fleet-transcripts
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  upgrade:
+    remediation:
+      # Goes back to the last release when the new pod doesn't become ready.
+      remediateLastFailure: true
+      strategy: rollback
+  valuesFrom:
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-transcripts
+      targetPath: controllers.fleet-transcripts.containers.app.image.tag
+  values:
+    controllers:
+      fleet-transcripts:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        # The copies have one writer.
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: git.${SECRET_DOMAIN}/martin/fleet-transcripts
+            args:
+              - --data
+              - /data
+              - --connect
+              - ssh -F /ssh/config
+              - --host
+              - femto
+              # In KiB per second, so that a first copy leaves room on a connection away from home.
+              - --host
+              - idea=2048
+            env:
+              TZ: Europe/Stockholm
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /metrics
+                    port: &port 8800
+              readiness: *probe
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 1536Mi
+    defaultPodOptions:
+      imagePullSecrets:
+        # Reads every package of the same Forgejo account.
+        - name: feed-monitor-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+    service:
+      fleet-transcripts:
+        controller: fleet-transcripts
+        ports:
+          http:
+            port: *port
+    serviceMonitor:
+      fleet-transcripts:
+        serviceName: fleet-transcripts
+        endpoints:
+          - port: http
+            path: /metrics
+            interval: 1m
+    persistence:
+      data:
+        existingClaim: fleet-transcripts
+        globalMounts:
+          - path: /data
+      ssh:
+        type: configMap
+        name: fleetd-ssh
+        globalMounts:
+          - path: /ssh/config
+            subPath: config
+          - path: /ssh/known_hosts
+            subPath: known_hosts
+      key:
+        type: secret
+        name: fleetd-secret
+        defaultMode: 0440
+        globalMounts:
+          - path: /ssh/key
+            subPath: key
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

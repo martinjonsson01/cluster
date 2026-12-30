@@ -59,6 +59,15 @@ spec:
               protocol: TCP
             - port: "8794"
               protocol: TCP
+    # The transcripts of all hosts.
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: fleet-transcripts
+      toPorts:
+        - ports:
+            - port: "8800"
+              protocol: TCP
     # The Nix cache, and Garage for the URLs that it signs.
     - toEndpoints:
         - matchLabels:

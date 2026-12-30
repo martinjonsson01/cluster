@@ -102,6 +102,8 @@ spec:
               FLEET_GATEWAY: fleet-egress.fleet-egress.svc.cluster.local:8791
               # Where the sandboxes submit jobs and open pull requests.
               FLEET_HOME: fleet-home.fleet-sandboxes.svc.cluster.local
+              # Where they search the transcripts of all hosts.
+              FLEET_ARCHIVE: fleet-transcripts.default.svc.cluster.local:8800
               FLEET_HOSTNAME: cluster
               # Only handed on to the sandboxes, as FLEET_SYSTEM, FLEET_NIX_CACHE, FLEET_EGRESS and FLEET_GATEWAY are.
               # fleet-host itself needs nothing but Kubernetes.

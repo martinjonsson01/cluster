@@ -98,6 +98,22 @@ spec:
             severity: warning
           annotations:
             summary: The newest transcripts of {{ $labels.host }} have no second copy.
+        - alert: FleetTranscriptsArchiveOld
+          # Both hosts may sleep for a night, and one may be away for a week. A full volume stops the copies of both.
+          expr: min(fleet_transcripts_archive_age_seconds) > 86400 or max(fleet_transcripts_archive_age_seconds) > 604800
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: The archive that fleet-search asks has had no complete copy of a host's transcripts for too long. Its volume may be full.
+        # Without the pod there is no age that could be too old.
+        - alert: FleetTranscriptsArchiveSilent
+          expr: absent(fleet_transcripts_archive_age_seconds)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: Prometheus gets no numbers from the archive that fleet-search asks.
     # Only for Grafana, because no route sends warnings by mail.
     - name: fleet-update
       rules:
