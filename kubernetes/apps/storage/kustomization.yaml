@@ -6,5 +6,6 @@ resources:
   # Pre Flux-Kustomizations
   - ./namespace.yaml
   # Flux-Kustomizations
+  - ./fstrim/ks.yaml
   - ./longhorn/ks.yaml
   - ./openebs/ks.yaml

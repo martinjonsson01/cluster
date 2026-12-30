@@ -1,0 +1,77 @@
+---
+# yaml-language-server: $schema=https://kubernetesjsonschema.dev/master/cronjob-batch-v1.json
+# Tells the SSD of a node which blocks of /var are free, because Talos before 1.14 never does.
+# Remove this app once guts and griffith both run Talos 1.14 or later and have a FilesystemTrimConfig document in their
+# machine config. The update alone isn't enough, because periodic TRIM is opt-in for existing clusters:
+# https://docs.siderolabs.com/talos/v1.14/configure-your-talos-cluster/storage-and-disk-management/filesystem-trim
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fstrim-${NODE}
+spec:
+  # Each node has its own day, and the deadline ends a run long before the daily backup of Longhorn at 06:23 UTC.
+  schedule: 0 1 * * ${DAY}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 900
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 7200
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          nodeSelector:
+            kubernetes.io/hostname: ${NODE}
+          containers:
+            - name: fstrim
+              # The image of smartctl-exporter, which is on the node already.
+              image: quay.io/prometheuscommunity/smartctl-exporter:v0.14.0@sha256:cfe22c36d7d2fac48ebf619707305acb65eb0fb670656eb80f356e606d782bc1
+              command:
+                - sh
+                - -c
+                - |
+                  # Without an answer, or without metrics of a Longhorn manager, the volumes count as degraded.
+                  healthy() {
+                    wget -T 10 -qO- --post-data 'query=min(up{job="longhorn-backend"}) == 1 unless on() longhorn_volume_robustness >= 2' \
+                      http://kube-prometheus-stack-prometheus.observability:9090/api/v1/query | grep -q '"value"'
+                  }
+                  temperature() { cat $(dirname $(grep -lx nvme /sys/class/hwmon/hwmon*/name))/temp1_input; }
+                  # 30 steps of 64 GiB cover the 1.9 TiB of /var, with pauses so that other I/O gets its turn.
+                  step=0
+                  while [ $step -lt 30 ]; do
+                    until healthy; do echo "$(date -u +%T) waiting for healthy volumes"; sleep 60; done
+                    began=$(date +%s)
+                    fstrim -v -o $((step * 64))GiB -l 64GiB /host-var || exit 1
+                    took=$(($(date +%s) - began))
+                    echo "$(date -u +%T) step $step took $took s, SSD at $(($(temperature) / 1000)) degrees"
+                    if [ $took -gt 30 ]; then echo "stopped: the disk is slow"; exit 1; fi
+                    step=$((step + 1))
+                    sleep 10
+                  done
+              securityContext:
+                runAsUser: 0
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+                  # The kernel allows TRIM only with this one.
+                  add: [SYS_ADMIN]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: var
+                  mountPath: /host-var
+                  readOnly: true
+          volumes:
+            - name: var
+              hostPath:
+                path: /var
+                type: Directory
