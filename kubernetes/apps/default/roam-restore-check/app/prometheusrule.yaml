@@ -11,11 +11,11 @@ spec:
         - alert: RoamBackupNotWhole
           annotations:
             summary: The daily check could not restore the backup of Roam, or it is not whole. The log of the job roam-restore-check says what is wrong.
-          # The jobs are deleted soon after they end, so this compares the times of the last run and the last good one.
+          # The jobs are deleted soon after they end, so this compares the last start with the last good check.
           expr: |-
-            time() - kube_cronjob_status_last_schedule_time{namespace="default", cronjob="roam-restore-check"} > 2 * 3600
+            time() - kube_cronjob_status_last_schedule_time{namespace="default", cronjob="roam-restore-newest"} > 2 * 3600
             and on ()
-            kube_cronjob_status_last_schedule_time{namespace="default", cronjob="roam-restore-check"}
+            kube_cronjob_status_last_schedule_time{namespace="default", cronjob="roam-restore-newest"}
             > on () (kube_cronjob_status_last_successful_time{namespace="default", cronjob="roam-restore-check"} or on () vector(0))
           labels:
             severity: warning

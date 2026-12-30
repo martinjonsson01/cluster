@@ -5,6 +5,8 @@ kind: CronJob
 metadata:
   name: roam-restore-check
 spec:
+  # Only a template. roam-restore-newest starts it, so this time doesn't count.
+  suspend: true
   schedule: 30 7 * * *
   timeZone: Etc/UTC
   concurrencyPolicy: Forbid
@@ -69,7 +71,7 @@ spec:
                     storageClassName: roam-restore-check
                     resources:
                       requests:
-                        # The size of Roam's volume.
+                        # roam-restore-newest puts the size of the backup here.
                         storage: 10Gi
             # In memory, to spare the disk. It holds one database at a time.
             - name: scratch
