@@ -208,3 +208,13 @@ spec:
         - ports:
             - port: "8790"
               protocol: TCP
+    # The Nix cache.
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: nix-cache
+            app.kubernetes.io/controller: xilo
+      toPorts:
+        - ports:
+            - port: "5751"
+              protocol: TCP

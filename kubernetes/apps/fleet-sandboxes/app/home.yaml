@@ -143,7 +143,10 @@ spec:
               - work
               - --place
               - cluster,Cluster,http://fleet-cluster.fleet-work.svc.cluster.local:8793
-            env: *env
+            env:
+              <<: *env
+              # It names the results of jobs there once an hour, so that they stay.
+              FLEET_CACHE_URL: http://nix-cache-pods.default.svc.cluster.local:5751
             # Nothing for liveness: each container ends when one of its programs does.
             probes:
               readiness:
