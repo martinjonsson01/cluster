@@ -37,6 +37,10 @@ spec:
       name: fleet-images
       valuesKey: fleet-home
       targetPath: controllers.fleet-home.containers.work.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-home
+      targetPath: controllers.fleet-home.containers.merge-requests.image.tag
   values:
     controllers:
       fleet-home:
@@ -120,6 +124,18 @@ spec:
                 memory: 128Mi
               limits:
                 memory: 1Gi
+          # Merge requests on GitLab, only to read. Without its login it waits for one.
+          merge-requests:
+            image: *image
+            args: [merge-requests]
+            env: *env
+            securityContext: *security
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
           # The new jobs. They replace those of the container jobs.
           work:
             image: *image
@@ -170,6 +186,8 @@ spec:
             port: 8799
           work:
             port: 8794
+          merge-requests:
+            port: 8803
     persistence:
       state:
         existingClaim: fleet-home
@@ -194,6 +212,13 @@ spec:
               - path: /var/lib/fleet
                 subPath: fleet
                 readOnly: true
+            merge-requests:
+              - path: /var/lib/fleet-merge-requests
+                subPath: merge-requests
+              # Which sessions there are, and nothing is written there.
+              - path: /var/lib/fleet
+                subPath: fleet
+                readOnly: true
             pulls:
               - path: /var/lib/fleet-pulls
                 subPath: pulls
@@ -201,6 +226,18 @@ spec:
               - path: /var/lib/fleet
                 subPath: fleet
                 readOnly: true
+      merge-requests:
+        # Without the Secret, the container waits for its files. They appear there about a minute after it is made.
+        type: custom
+        volumeSpec:
+          secret:
+            secretName: fleet-merge-requests
+            optional: true
+            defaultMode: 0440
+        advancedMounts:
+          fleet-home:
+            merge-requests:
+              - path: /merge-requests
       run:
         type: emptyDir
         globalMounts:

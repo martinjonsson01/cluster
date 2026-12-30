@@ -59,6 +59,8 @@ spec:
               protocol: TCP
             - port: "8799"
               protocol: TCP
+            - port: "8803"
+              protocol: TCP
             - port: "8794"
               protocol: TCP
     # The transcripts of all hosts.
@@ -157,9 +159,24 @@ spec:
               protocol: TCP
             - port: "8799"
               protocol: TCP
+            - port: "8803"
+              protocol: TCP
             - port: "8794"
               protocol: TCP
   egress:
+    # The merge requests on GitLab. The proxy blocks it for sandboxes, so the one container with the login asks by itself.
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # The jobs of the sessions.
     - toEndpoints:
         - matchLabels:
