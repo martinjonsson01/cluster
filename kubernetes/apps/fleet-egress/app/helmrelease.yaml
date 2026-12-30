@@ -29,6 +29,10 @@ spec:
       name: fleet-images
       valuesKey: fleet-egress
       targetPath: controllers.fleet-egress.containers.gateway.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-egress
+      targetPath: controllers.fleet-egress.containers.hosts.image.tag
   values:
     controllers:
       fleet-egress:
@@ -92,6 +96,26 @@ spec:
                 cpu: "1"
                 # Each clone takes about 9 MiB, and past the limit all of them would end at once. 40 took 346 MiB.
                 memory: 1Gi
+          # Shows sandboxes the logs and the state of the hosts, for fleet-host. While a host sleeps, only the questions about it
+          # fail.
+          hosts:
+            image:
+              repository: git.${SECRET_DOMAIN}/martin/fleet-egress
+            command: [/bin/fleet-hosts-serve]
+            env:
+              FLEET_HOST_ADDRESSES: femto=192.168.0.226 idea=tailscale.network.svc.cluster.local:2222
+              CREDENTIALS_DIRECTORY: /hosts
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
     defaultPodOptions:
       imagePullSecrets:
         # Reads every package of the same Forgejo account.
@@ -116,6 +140,8 @@ spec:
             port: *port
           gateway:
             port: 8791
+          hosts:
+            port: 8792
     # Each container gets only its own logins.
     persistence:
       gateway:
@@ -126,6 +152,14 @@ spec:
           fleet-egress:
             gateway:
               - path: /gateway
+      hosts:
+        type: secret
+        name: fleet-hosts
+        defaultMode: 0440
+        advancedMounts:
+          fleet-egress:
+            hosts:
+              - path: /hosts
       config:
         type: configMap
         name: fleet-egress
@@ -180,6 +214,14 @@ spec:
         advancedMounts:
           fleet-egress:
             app:
+              - path: /tmp
+      hosts-tmp:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 16Mi
+        advancedMounts:
+          fleet-egress:
+            hosts:
               - path: /tmp
       gateway-tmp:
         type: emptyDir

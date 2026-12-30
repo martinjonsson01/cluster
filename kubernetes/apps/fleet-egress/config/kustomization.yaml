@@ -8,6 +8,7 @@ resources:
   - ./secret.sops.yaml
   - ./forgejo.sops.yaml
   - ./gateway.sops.yaml
+  - ./hosts.sops.yaml
   - ./configmap.yaml
   - ./networkpolicy.yaml
   - ./rbac.yaml
