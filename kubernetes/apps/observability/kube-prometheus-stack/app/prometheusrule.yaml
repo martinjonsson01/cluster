@@ -23,3 +23,21 @@ spec:
           expr: (kube_pod_container_status_restarts_total - kube_pod_container_status_restarts_total offset 10m >= 2) and ignoring (reason) min_over_time(kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}[10m]) == 1
           labels:
             severity: critical
+    - name: volumes
+      rules:
+        - alert: VolumeMetricsMissing
+          annotations:
+            summary: The kubelet on {{ $labels.node }} doesn't say how full the volumes of its pods are, so no alert warns before they are full.
+          # Only nodes that run pods with a volume from a claim have these metrics.
+          expr: |-
+            count by (node) (
+              kube_pod_info{node!=""}
+              * on (namespace, pod) group_left ()
+              group by (namespace, pod) (kube_pod_spec_volumes_persistentvolumeclaims_info)
+              * on (namespace, pod) group_left ()
+              (kube_pod_status_phase{phase="Running"} == 1)
+            )
+            unless on (node) count by (node) (kubelet_volume_stats_used_bytes)
+          for: 30m
+          labels:
+            severity: warning
