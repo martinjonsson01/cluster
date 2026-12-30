@@ -43,6 +43,9 @@ spec:
               # In KiB per second, so that a first copy leaves room on a connection away from home.
               - --host
               - idea=2048
+              # Roam runs here, so its transcripts come without a host.
+              - --daemon
+              - cluster/roam=rsync://fleet-roam-transcripts.default.svc.cluster.local:8810/transcripts
             env:
               TZ: Europe/Stockholm
             probes:
