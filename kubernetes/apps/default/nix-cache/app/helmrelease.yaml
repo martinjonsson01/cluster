@@ -19,7 +19,7 @@ spec:
     - kind: ConfigMap
       name: fleet-images
       valuesKey: fleet-xilo
-      targetPath: controllers.xilo.containers.keep.image.tag
+      targetPath: controllers.keep.containers.app.image.tag
     # The system of the sandboxes. Without it in the cache, none could start on a new node.
     - kind: ConfigMap
       name: fleet-sandbox-system
@@ -69,12 +69,15 @@ spec:
                 memory: 128Mi
               limits:
                 memory: 1Gi
-          # Names what has to stay although nobody fetches it for a long time.
-          keep:
+      # Names what has to stay although nobody fetches it for a long time. It has a pod of its own, because each new
+      # system of the sandboxes replaces it, and the cache would be away meanwhile.
+      keep:
+        containers:
+          app:
             image: *image
             command: [/bin/fleet-cache-keep-named]
             env:
-              FLEET_CACHE_URL: http://127.0.0.1:5751
+              FLEET_CACHE_URL: http://nix-cache-pods.default.svc.cluster.local:5751
               KEEP: "/nix/store/{{ .Values.global.system }}"
             securityContext: *security
             resources:
@@ -117,9 +120,11 @@ spec:
       config:
         type: configMap
         name: nix-cache-xilo
-        globalMounts:
-          - path: /etc/xilo
-            readOnly: true
+        advancedMounts:
+          xilo:
+            app:
+              - path: /etc/xilo
+                readOnly: true
       secrets:
         type: secret
         name: nix-cache-secret
@@ -127,9 +132,11 @@ spec:
         items:
           - {key: signing-key, path: signing-key}
           - {key: api-token, path: api-token}
-        globalMounts:
-          - path: /secrets
-            readOnly: true
+        advancedMounts:
+          xilo:
+            app:
+              - path: /secrets
+                readOnly: true
       # Only to read the keys that Kubernetes signs tokens with.
       kubernetes:
         type: custom
@@ -144,13 +151,17 @@ spec:
                   items:
                     - key: ca.crt
                       path: ca.crt
-        globalMounts:
-          - path: /kubernetes
-            readOnly: true
+        advancedMounts:
+          xilo:
+            app:
+              - path: /kubernetes
+                readOnly: true
       data:
         existingClaim: nix-cache-xilo
-        globalMounts:
-          - path: /data
+        advancedMounts:
+          xilo:
+            app:
+              - path: /data
       tmp:
         type: emptyDir
         globalMounts:
