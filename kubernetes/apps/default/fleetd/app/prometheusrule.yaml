@@ -69,13 +69,6 @@ spec:
             severity: warning
           annotations:
             summary: The backup of Pi Roam on {{ $labels.host }} has not had everything for over an hour.
-        - alert: FleetRoamCheckFailed
-          expr: fleet_roam_check_failed == 1
-          for: 1h
-          labels:
-            severity: warning
-          annotations:
-            summary: The last check of Pi Roam's backup on {{ $labels.host }} was not good.
         - alert: FleetRoamHeldBack
           expr: fleet_roam_held_back == 1
           for: 15m
