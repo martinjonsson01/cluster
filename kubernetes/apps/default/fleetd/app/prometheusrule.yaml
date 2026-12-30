@@ -23,6 +23,14 @@ spec:
           for: 30m
           labels:
             severity: warning
+        # One that sleeps or is away isn't asked, so it has no such number.
+        - alert: FleetNumbersMissing
+          annotations:
+            summary: "{{ $labels.host }} is online but tells no numbers, so no other alert about it can fire."
+          expr: min by (host) (fleet_host_told_numbers) == 0
+          for: 15m
+          labels:
+            severity: warning
         - alert: FleetSchedulerSilent
           annotations:
             summary: Prometheus gets no numbers from fleetd.
