@@ -39,9 +39,11 @@ spec:
               TS_ENABLE_HEALTH_CHECK: "true"
             # Made by hand, because it is good for one login only. A secret shared
             # with the node tailscale would restart that one with each new key.
+            # Optional, because the node keeps its identity once it has logged in.
             envFrom:
               - secretRef:
                   name: tailscale-dns-auth
+                  optional: true
             probes:
               liveness:
                 enabled: false
