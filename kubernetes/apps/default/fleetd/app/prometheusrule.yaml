@@ -90,6 +90,14 @@ spec:
             severity: warning
           annotations:
             summary: The image of Pi Roam's pod is over a month old and misses security fixes. Its tag is in the HelmRelease fleet-roam.
+        # Blocks within half an hour of each other are one burst. The 3 minutes let the mail name the worst of its start.
+        - alert: FleetRoamBlocked
+          expr: max by (host) (max_over_time(fleet_roam_longest_block_seconds[30m])) > 2
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: Pi Roam's page froze, for up to {{ $value }} seconds at a time. Slow storage was the reason so far, see the write latency of its volume.
         - alert: FleetTranscriptsNotCopied
           # A host copies only at home, so it may be away for a week. Femto takes those of the cluster, and may sleep for a night.
           expr: fleet_transcripts_copy_age_seconds{host="cluster"} > 86400 or fleet_transcripts_copy_age_seconds > 604800
