@@ -1,0 +1,61 @@
+---
+# The same three objects that Longhorn's page makes. Flux only creates them and never changes or deletes them.
+apiVersion: longhorn.io/v1beta2
+kind: Volume
+metadata:
+  name: fleet-transcripts
+  namespace: storage
+  labels:
+    recurring-job-group.longhorn.io/default: enabled
+  annotations:
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  size: "53687091200"
+  numberOfReplicas: 2
+  accessMode: rwo
+  dataLocality: best-effort
+  dataEngine: v1
+  frontend: blockdev
+  backupTargetName: default
+  staleReplicaTimeout: 20
+  revisionCounterDisabled: false
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: fleet-transcripts
+  annotations:
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes: [ReadWriteOnce]
+  capacity:
+    storage: 50Gi
+  storageClassName: longhorn
+  volumeMode: Filesystem
+  persistentVolumeReclaimPolicy: Retain
+  csi:
+    driver: driver.longhorn.io
+    fsType: ext4
+    volumeHandle: fleet-transcripts
+    volumeAttributes:
+      numberOfReplicas: "2"
+      staleReplicaTimeout: "20"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: fleet-transcripts
+  namespace: default
+  annotations:
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  volumeMode: Filesystem
+  volumeName: fleet-transcripts
+  resources:
+    requests:
+      storage: 50Gi

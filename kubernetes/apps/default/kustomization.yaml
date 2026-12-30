@@ -53,3 +53,4 @@ resources:
   - ./fleetd/ks.yaml
   - ./fleet-roam/ks.yaml
   - ./fleet-memory/ks.yaml
+  - ./fleet-transcripts-volume/ks.yaml
