@@ -46,10 +46,10 @@ spec:
               # Roam runs here, so its transcripts come without a host.
               - --daemon
               - cluster/roam=rsync://fleet-roam-transcripts.default.svc.cluster.local:8810/transcripts
-              # Keeps a second copy with only what the user and agents wrote, because searches that read all transcripts heat
-              # both SSDs until they throttle. In KiB per second, and 0 stops the copying, see README.md of the Fleet repository.
+              # Keeps a second copy with only what the user and agents wrote, for faster searches. The program wants a rate in
+              # KiB per second, and this one is more than the disk reads. 0 stops the copying, see README.md of the Fleet repository.
               - --small-copy
-              - "5000"
+              - "10000000"
             env:
               TZ: Europe/Stockholm
             probes:
