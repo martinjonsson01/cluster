@@ -48,6 +48,11 @@ rules:
       - source.toolkit.fluxcd.io
     resources: ["*"]
     verbs: [get, list, watch]
+  # The logs of pods that are gone. Loki has no login, so this shows the logs of all namespaces.
+  - apiGroups: [""]
+    resources: [services/proxy]
+    resourceNames: ["loki:3100"]
+    verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
