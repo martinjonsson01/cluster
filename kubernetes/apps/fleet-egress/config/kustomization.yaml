@@ -9,3 +9,4 @@ resources:
   - ./forgejo.sops.yaml
   - ./configmap.yaml
   - ./networkpolicy.yaml
+  - ./check-ssh.yaml
