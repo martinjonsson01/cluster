@@ -35,6 +35,10 @@ spec:
     - kind: ConfigMap
       name: fleet-images
       valuesKey: fleet-sandbox
+      targetPath: controllers.system.containers.app.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-sandbox
       targetPath: global.sandbox
     # The system of a sandbox, which is in the Nix cache. The CI of the dotfiles names it.
     - kind: ConfigMap
@@ -81,6 +85,56 @@ spec:
                 memory: 16Mi
               limits:
                 memory: 64Mi
+      # Has both nodes fetch a new system of the sandboxes before any sandbox gets it. Otherwise, the first one on each node
+      # waits 4 to 30 s for that. If it fails, the sandboxes fetch the system themselves.
+      system:
+        type: job
+        annotations:
+          helm.sh/hook: pre-upgrade
+          helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+        job:
+          backoffLimit: 2
+          completions: 2
+          parallelism: 2
+        pod:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              # One node may be away.
+              whenUnsatisfiable: ScheduleAnyway
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/controller: system
+        containers:
+          app:
+            image:
+              repository: git.${SECRET_DOMAIN}/martin/fleet-sandbox
+            command: [/bin/sh, -c, "timeout 120 /bin/fleet-sandbox fetch || true"]
+            env:
+              FLEET_SYSTEM: "{{ .Values.global.system }}"
+              FLEET_NIX_CACHE: http://nix-cache-pods.default.svc.cluster.local:5751
+              # As in the sandboxes, see `Kubernetes.hs` of Fleet.
+              FLEET_SHARED_GIB: "60"
+              NIX_CONFIG: &nix |
+                extra-substituters = http://nix-cache-pods.default.svc.cluster.local:5751
+                extra-trusted-public-keys = nix-cache-1:/t/68g0WnfbhdsGEZ/iftgMchDBAYrMJl5c3UdWdMj8=
+                connect-timeout = 2
+                download-attempts = 3
+                stalled-download-timeout = 15
+            # The same as the sandboxes, whose folder on the node this fills.
+            securityContext:
+              privileged: true
+              runAsNonRoot: false
+              runAsUser: 0
+              runAsGroup: 0
+            resources:
+              requests:
+                cpu: 100m
+                memory: 128Mi
+              limits:
+                memory: 2Gi
       fleet-host:
         # Without a number, so that a stop by hand stays: scaling to 0, and then deleting the pods.
         replicas: null
@@ -101,12 +155,7 @@ spec:
               FLEET_HOSTNAME: cluster
               # Only handed on to the sandboxes, as FLEET_SYSTEM and FLEET_NIX_CACHE are.
               # fleet-host itself needs nothing but Kubernetes.
-              NIX_CONFIG: |
-                extra-substituters = http://nix-cache-pods.default.svc.cluster.local:5751
-                extra-trusted-public-keys = nix-cache-1:/t/68g0WnfbhdsGEZ/iftgMchDBAYrMJl5c3UdWdMj8=
-                connect-timeout = 2
-                download-attempts = 3
-                stalled-download-timeout = 15
+              NIX_CONFIG: *nix
             probes:
               liveness: &probe
                 enabled: true
@@ -168,6 +217,14 @@ spec:
           fleet-host:
             app:
               - path: /state
+      node:
+        type: hostPath
+        hostPath: /var/lib/fleet-sandboxes
+        hostPathType: DirectoryOrCreate
+        advancedMounts:
+          system:
+            app:
+              - path: /node
       tmp:
         type: emptyDir
         globalMounts:

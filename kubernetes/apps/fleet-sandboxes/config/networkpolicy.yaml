@@ -227,3 +227,32 @@ spec:
         - ports:
             - port: "5751"
               protocol: TCP
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# The job that fetches a new system of the sandboxes onto the nodes.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: system
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/controller: system
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: nix-cache
+            app.kubernetes.io/controller: xilo
+      toPorts:
+        - ports:
+            - port: "5751"
+              protocol: TCP
