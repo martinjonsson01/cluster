@@ -13,6 +13,19 @@ metadata:
     pod-security.kubernetes.io/warn: privileged
     pod-security.kubernetes.io/warn-version: latest
 ---
+# A pod without any CPU request is in a group of its own, which weighs less than one pod with 10m. So whatever is busy and has
+# a request, such as checks and jobs, would take all cores from it.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: cpu-requests
+  namespace: storage
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/notification.toolkit.fluxcd.io/provider_v1beta3.json
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider

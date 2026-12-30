@@ -17,7 +17,7 @@ metadata:
 spec:
   pollingInterval: 5
   minReplicaCount: 0
-  # The requests below decide how many run at once. The others wait for room.
+  # The memory requests below decide how many run at once. The others wait for room.
   maxReplicaCount: 6
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 5
@@ -104,10 +104,14 @@ spec:
                 valueFrom:
                   secretKeyRef: {name: forgejo-checks, key: RUNNER_UUID}
             resources:
-              # Measured when all quick checks build again: 19 minutes of CPU
-              # time and 14 GiB at most.
+              # Measured when all quick checks build again: 31 minutes of CPU
+              # time and 9 GiB at most.
+              #
+              # They take all idle cores, up to 16. The request is only their
+              # weight when cores are short, and with 4 they took them from
+              # Longhorn and Forgejo until volumes counted as broken.
               requests:
-                cpu: "4"
+                cpu: 40m
                 memory: 12Gi
               limits:
                 memory: 18Gi
