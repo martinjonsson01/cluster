@@ -67,8 +67,6 @@ spec:
               FLEET_STORE_GIB: "60"
               FLEET_RESULTS_GIB: "16"
               FLEET_NIX_CACHE: http://nix-cache-pods.default.svc.cluster.local:5751
-              FLEET_EGRESS: fleet-egress.fleet-egress.svc.cluster.local:8790
-              FLEET_GATEWAY: fleet-egress.fleet-egress.svc.cluster.local:8791
               FLEET_HOSTNAME: cluster
               NIX_CONFIG: |
                 extra-substituters = http://nix-cache-pods.default.svc.cluster.local:5751
