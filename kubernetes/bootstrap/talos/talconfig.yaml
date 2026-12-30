@@ -151,3 +151,8 @@ controlPlane:
     - "@./patches/controller/cluster.yaml"
     - "@./patches/controller/disable-admission-controller.yaml"
     - "@./patches/controller/etcd.yaml"
+
+# Worker patches
+worker:
+  patches:
+    - "@./patches/worker/kubelet-image.yaml"

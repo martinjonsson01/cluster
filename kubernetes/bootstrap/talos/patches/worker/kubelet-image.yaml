@@ -1,0 +1,5 @@
+# Kubernetes 1.34.0 and 1.34.1 don't report how full volumes are, and only workers have volumes.
+# Remove this file once kubernetesVersion is 1.34.2 or newer, or it holds back the kubelet of the workers.
+machine:
+  kubelet:
+    image: ghcr.io/siderolabs/kubelet:v1.34.13
