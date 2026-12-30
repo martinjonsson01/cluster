@@ -62,15 +62,6 @@ spec:
             args: [jobs]
             env: &env
               FLEET_HOST: http://fleet-host.fleet-sandboxes.svc.cluster.local:8795
-            # Nothing for liveness: the container ends when one of its programs does.
-            probes:
-              readiness:
-                enabled: true
-                custom: true
-                spec:
-                  # A connection to the port of fleetd that says nothing would leave an error in the log.
-                  exec:
-                    command: [test, -S, /run/fleet-jobs/socket]
             securityContext: &security
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -137,6 +128,14 @@ spec:
               - --place
               - cluster,Cluster,http://fleet-cluster.fleet-work.svc.cluster.local:8793
             env: *env
+            # Nothing for liveness: each container ends when one of its programs does.
+            probes:
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8794
             securityContext: *security
             resources:
               requests:
