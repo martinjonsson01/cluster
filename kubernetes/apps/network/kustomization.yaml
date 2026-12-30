@@ -10,3 +10,4 @@ resources:
   - ./external-dns/ks.yaml
   - ./avahi-daemon/ks.yaml
   - ./tailscale/ks.yaml
+  - ./tailscale-dns/ks.yaml

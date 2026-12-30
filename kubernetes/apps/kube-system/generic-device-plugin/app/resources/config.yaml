@@ -5,3 +5,9 @@ devices:
     groups:
       - paths:
           - path: /dev/serial/by-id/usb-Itead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_V2_585cda3eca8bee11971703028acbdcd8-if00-port0
+  - # Lets a pod make network interfaces of its own without being privileged.
+    name: tun
+    groups:
+      - count: 10
+        paths:
+          - path: /dev/net/tun
