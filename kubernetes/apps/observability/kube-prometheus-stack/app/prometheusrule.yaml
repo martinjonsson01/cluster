@@ -25,6 +25,46 @@ spec:
             severity: critical
     - name: volumes
       rules:
+        # The rules of kube-prometheus-stack wait until 85% are used, which can be only hours before a volume is full.
+        - alert: VolumeFullSoon
+          annotations:
+            summary: The volume {{ $labels.persistentvolumeclaim }} in {{ $labels.namespace }} runs out of {{ $labels.what }} within four days if it goes on like in the last one. {{ $value | humanizePercentage }} are free.
+          expr: |
+            (
+              label_replace(
+                kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes
+                and predict_linear(kubelet_volume_stats_available_bytes[1d], 4 * 24 * 3600) < 0,
+                "what", "space", "", ""
+              )
+              or
+              label_replace(
+                kubelet_volume_stats_inodes_free / kubelet_volume_stats_inodes
+                and predict_linear(kubelet_volume_stats_inodes_free[1d], 4 * 24 * 3600) < 0,
+                "what", "inodes", "", ""
+              )
+            )
+            and on (namespace, persistentvolumeclaim) kube_persistentvolumeclaim_info{storageclass=~"longhorn.*"}
+          for: 3h
+          labels:
+            severity: warning
+        - alert: NodeDiskFullSoon
+          annotations:
+            summary: The disk of {{ $labels.instance }} runs out of {{ $labels.what }} within four days if it goes on like in the last one. {{ $value | humanizePercentage }} are free.
+          expr: |
+            label_replace(
+              node_filesystem_avail_bytes{mountpoint="/var"} / node_filesystem_size_bytes
+              and predict_linear(node_filesystem_avail_bytes{mountpoint="/var"}[1d], 4 * 24 * 3600) < 0,
+              "what", "space", "", ""
+            )
+            or
+            label_replace(
+              node_filesystem_files_free{mountpoint="/var"} / node_filesystem_files
+              and predict_linear(node_filesystem_files_free{mountpoint="/var"}[1d], 4 * 24 * 3600) < 0,
+              "what", "inodes", "", ""
+            )
+          for: 3h
+          labels:
+            severity: warning
         - alert: VolumeMetricsMissing
           annotations:
             summary: The kubelet on {{ $labels.node }} doesn't say how full the volumes of its pods are, so no alert warns before they are full.

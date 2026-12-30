@@ -55,8 +55,8 @@ spec:
       - receiver: email
         matchers:
           - name: alertname
-            value: LonghornVolumeActualSpaceUsedWarning
-            matchType: =
+            value: (Volume|NodeDisk)FullSoon
+            matchType: =~
       - receiver: email
         matchers:
           - name: alertname
