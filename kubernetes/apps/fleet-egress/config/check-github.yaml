@@ -1,0 +1,61 @@
+---
+# yaml-language-server: $schema=https://kubernetesjsonschema.dev/master/job-batch-v1.json
+# Tells in its log whether GitHub's SSH servers answer from this namespace. It signs in nowhere. To be removed once it has run.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: check-github
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 240
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: check
+          image: docker.io/curlimages/curl:8.11.0
+          command:
+            - sh
+            - -c
+            - |
+              start=$(date +%s)
+              # Says apart whether a connection was made and whether the greeting came. The client greets too, in case the
+              # server waits for that.
+              try() {
+                { printf 'SSH-2.0-check\r\n'; sleep 6; } |
+                  curl -sN -m 5 -o /tmp/said -w '%{time_namelookup} %{time_connect} %{remote_ip}' "telnet://$1:$2" > /tmp/times 2>/dev/null
+                code=$?
+                read -r lookup connect address < /tmp/times
+                if [ "$(head -c 4 /tmp/said 2>/dev/null)" = SSH- ]; then greeting=yes; else greeting=no; fi
+                echo "after $(($(date +%s) - start)) s: $1 port $2: name $lookup s, connected $connect s to $address, greeting $greeting, exit code $code"
+                rm -f /tmp/said
+              }
+              for n in 1 2 3 4 5 6; do
+                try github.com 22
+                try ssh.github.com 443
+                sleep 5
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
