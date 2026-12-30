@@ -27,7 +27,7 @@ spec:
     - kind: ConfigMap
       name: fleet-images
       valuesKey: fleet-host
-      targetPath: controllers.fleet-host.containers.kubernetes.image.tag
+      targetPath: controllers.fleet-host.initContainers.kubernetes.image.tag
     - kind: ConfigMap
       name: fleet-images
       valuesKey: fleet-host
@@ -130,9 +130,23 @@ spec:
                 memory: 64Mi
               limits:
                 memory: 512Mi
+        initContainers:
+          # Kubernetes starts the program only once this one answers, and keeps it running beside it.
           kubernetes:
             image: *image
             args: [/bin/kubectl, proxy, --port=8001]
+            restartPolicy: Always
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  # The port is open only inside of the pod, so Kubernetes can't connect to it.
+                  exec:
+                    command: [/bin/kubectl, --server=http://127.0.0.1:8001, get, --raw, /version]
+                  periodSeconds: 1
+                  timeoutSeconds: 5
+                  failureThreshold: 60
             securityContext: *security
             resources: *resources
     defaultPodOptions:
