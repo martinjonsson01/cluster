@@ -21,6 +21,10 @@ spec:
   maxReplicaCount: 6
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 5
+  # By default, KEDA deletes running checks whenever this file changes, and
+  # Forgejo notices only after about 10 minutes.
+  rollout:
+    strategy: gradual
   triggers:
     - type: forgejo-runner
       metadata:
