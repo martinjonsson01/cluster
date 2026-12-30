@@ -41,6 +41,9 @@ spec:
       nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
       concurrentAutomaticEngineUpgradePerNodeLimit: "3"
       orphanAutoDeletion: true
+      # Otherwise a volume without a pod at the time of the backup gets none. A pod
+      # that wants such a volume elsewhere interrupts its backup.
+      allowRecurringJobWhileVolumeDetached: true
       taintToleration: "martin.com/gpu=nvidia:NoSchedule"
       v1DataEngine: true
       v2DataEngine: false

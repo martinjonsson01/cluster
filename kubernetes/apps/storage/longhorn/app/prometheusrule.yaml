@@ -110,3 +110,15 @@ spec:
           annotations:
             description: There are {{$value}} longhorn backups of a volume {{$labels.volume}} which failed to complete.
             summary: Longhorn backups failed.
+        # Each volume gets a new backup every day, except for caches and the volumes of restore tests.
+        - alert: LonghornVolumeNotBackedUp
+          expr: |
+            group by (volume, pvc) (longhorn_volume_robustness{pvc!~"nix-cache.*|.*restore-test"})
+            unless on (volume)
+            ((longhorn_backup_state == 3) unless on (volume, backup) (longhorn_backup_state offset 2d == 3))
+          for: 26h
+          labels:
+            severity: warning
+          annotations:
+            description: The Longhorn volume {{$labels.volume}} of the claim {{$labels.pvc}} has had no new backup for two days, so a deletion of it can't be undone.
+            summary: A Longhorn volume has no recent backup.
