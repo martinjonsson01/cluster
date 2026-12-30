@@ -106,6 +106,10 @@ spec:
           - port: http
             path: /metrics
             interval: 1m
+            # The numbers are in a database that outlives the pod, so its successor goes on with the same series.
+            metricRelabelings:
+              - action: labeldrop
+                regex: instance|pod|container|endpoint
     persistence:
       data:
         existingClaim: fleet-transcripts

@@ -142,7 +142,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum by (phase) (increase(fleet_pull_phase_seconds_sum{phase!=\"all\",exact=\"yes\"}[7d])) / scalar(sum(increase(fleet_pull_phase_seconds_count{phase=\"all\",exact=\"yes\"}[7d])))",
+              "expr": "sum by (phase) (increase(fleet_pull_phase_seconds_sum{phase!~\"all|idle\",exact=\"yes\"}[7d])) / scalar(sum(increase(fleet_pull_phase_seconds_count{phase=\"all\",exact=\"yes\"}[7d])))",
               "legendFormat": "{{phase}}"
             }
           ],
@@ -160,7 +160,7 @@ data:
             },
             "overrides": []
           },
-          "description": "queue: waits for its merge. working: its agents do something. testing: a job runs. machine: a job waits for a machine. review: open, and nothing else happens. idle: the same before it was opened."
+          "description": "queue: waits for its merge. working: its agents do something. testing: a job runs. machine: a job waits for a machine. review: open, and nothing else happens. Time in which nothing happened before it was opened is left out, because sessions can sleep for days."
         },
         {
           "id": 4,
@@ -218,6 +218,381 @@ data:
             "textMode": "value_and_name",
             "colorMode": "value",
             "graphMode": "none"
+          }
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "Waits of more than an hour, per day",
+          "description": "A session, or one of its subagents, sent its model nothing for more than an hour and then went on.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 19
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (agent) (increase(fleet_session_late_context_tokens_count[1d]))",
+              "legendFormat": "{{agent}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "min": 0,
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "Context after a wait of more than an hour, over 7 days",
+          "description": "Tokens of the prompt. The prompt cache keeps it for an hour.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 19
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.5, sum by (le) (increase(fleet_session_late_context_tokens_bucket[7d])))",
+              "legendFormat": "Half had at most"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.9, sum by (le) (increase(fleet_session_late_context_tokens_bucket[7d])))",
+              "legendFormat": "Nine in ten had at most"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Tokens after such waits, per day",
+          "description": "How many tokens the model had to read again.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 19
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(increase(fleet_session_late_context_tokens_sum[1d])) - sum(increase(fleet_session_late_cached_tokens_sum[1d]))",
+              "legendFormat": "Not in the cache any more"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(increase(fleet_session_late_cached_tokens_sum[1d]))",
+              "legendFormat": "Still in the cache"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "stacking": {
+                  "mode": "normal"
+                },
+                "fillOpacity": 60,
+                "lineWidth": 0
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 8,
+          "type": "timeseries",
+          "title": "Tokens per hour",
+          "description": "cache_read costs far less than the other kinds.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 27
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (kind) (increase(fleet_session_tokens_total[1h]))",
+              "legendFormat": "{{kind}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 9,
+          "type": "timeseries",
+          "title": "Context of each request, over a day",
+          "description": "Tokens of the prompt, without subagents.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 27
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.5, sum by (le) (increase(fleet_session_context_tokens_bucket{agent=\"main\"}[1d])))",
+              "legendFormat": "Half had at most"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.9, sum by (le) (increase(fleet_session_context_tokens_bucket{agent=\"main\"}[1d])))",
+              "legendFormat": "Nine in ten had at most"
+            },
+            {
+              "refId": "C",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.99, sum by (le) (increase(fleet_session_context_tokens_bucket{agent=\"main\"}[1d])))",
+              "legendFormat": "99 in 100 had at most"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 10,
+          "type": "bargauge",
+          "title": "Text that tools put into contexts",
+          "description": "Over the chosen time. What a script got from its calls counts for the tool that ran the script.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 8,
+            "x": 0,
+            "y": 35
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "topk(12, sum by (tool) (increase(fleet_session_tool_bytes_total[$__range])))",
+              "legendFormat": "{{tool}}",
+              "instant": true,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "decbytes",
+              "min": 0,
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          }
+        },
+        {
+          "id": 11,
+          "type": "bargauge",
+          "title": "Calls of MCP servers",
+          "description": "Over the chosen time, by the model or by its scripts.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 8,
+            "x": 8,
+            "y": 35
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "topk(12, sum by (server) (label_replace(increase(fleet_session_tool_calls_total{tool=~\"mcp__.+\"}[$__range]), \"server\", \"$1\", \"tool\", \"mcp__(.+?)__.*\")))",
+              "legendFormat": "{{server}}",
+              "instant": true,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "min": 0,
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          }
+        },
+        {
+          "id": 12,
+          "type": "bargauge",
+          "title": "Text of system prompts",
+          "description": "Over the chosen time: sections, and definitions of tools, each time that one is new or changed.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 8,
+            "x": 16,
+            "y": 35
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "topk(12, sum by (kind, name) (increase(fleet_session_prompt_bytes_total[$__range])))",
+              "legendFormat": "{{name}} ({{kind}})",
+              "instant": true,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "decbytes",
+              "min": 0,
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
           }
         }
       ]
