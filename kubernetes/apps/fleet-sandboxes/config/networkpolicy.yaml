@@ -121,7 +121,8 @@ spec:
               protocol: ANY
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# fleetd asks for the jobs, and the sandboxes for the rest. It reaches Forgejo through the proxy, which signs in.
+# fleetd asks for the jobs, and leads the hosts to the pull requests. The sandboxes ask for the rest.
+# It reaches Forgejo through the proxy, which signs in.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -138,6 +139,8 @@ spec:
       toPorts:
         - ports:
             - port: "8795"
+              protocol: TCP
+            - port: "8798"
               protocol: TCP
     - fromEndpoints:
         - matchLabels:

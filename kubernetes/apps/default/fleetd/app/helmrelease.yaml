@@ -53,6 +53,8 @@ spec:
               - fleet-cluster.fleet-work.svc.cluster.local:8793
               - --transcripts
               - fleet-transcripts.default.svc.cluster.local:8800
+              - --pulls
+              - fleet-home.fleet-sandboxes.svc.cluster.local:8798
               - --node
               - guts
               - --node
