@@ -1,0 +1,40 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: roam-restore-check
+spec:
+  groups:
+    - name: roam-restore-check
+      rules:
+        - alert: RoamBackupNotWhole
+          annotations:
+            summary: The weekly check could not restore the backup of Roam, or it is not whole. The log of the job roam-restore-check says what is wrong.
+          # The jobs are deleted soon after they end, so this compares the times of the last run and the last good one.
+          expr: |-
+            time() - kube_cronjob_status_last_schedule_time{namespace="default", cronjob="roam-restore-check"} > 2 * 3600
+            and on ()
+            kube_cronjob_status_last_schedule_time{namespace="default", cronjob="roam-restore-check"}
+            > on () (kube_cronjob_status_last_successful_time{namespace="default", cronjob="roam-restore-check"} or on () vector(0))
+          labels:
+            severity: warning
+        - alert: RoamBackupNotChecked
+          annotations:
+            summary: No backup of Roam was restored and found whole for more than 8 days.
+          expr: |-
+            time() - (
+              kube_cronjob_status_last_successful_time{namespace="default", cronjob="roam-restore-check"}
+              or kube_cronjob_created{namespace="default", cronjob="roam-restore-check"}
+            ) > 8 * 86400
+            or absent(kube_cronjob_info{namespace="default", cronjob="roam-restore-check"})
+          for: 1h
+          labels:
+            severity: warning
+        - alert: RoamRestoreVolumeLeft
+          annotations:
+            summary: The volume {{ $labels.persistentvolume }} of the weekly check of Roam's backup still exists 3 hours later. It is a copy that nothing needs.
+          expr: kube_persistentvolume_info{storageclass="roam-restore-check"}
+          for: 3h
+          labels:
+            severity: warning

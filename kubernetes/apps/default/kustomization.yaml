@@ -52,6 +52,7 @@ resources:
   - ./fleet-images/ks.yaml
   - ./fleetd/ks.yaml
   - ./fleet-roam/ks.yaml
+  - ./roam-restore-check/ks.yaml
   - ./fleet-memory/ks.yaml
   - ./fleet-transcripts/ks.yaml
   - ./fleet-transcripts-volume/ks.yaml
