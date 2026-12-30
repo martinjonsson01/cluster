@@ -4,7 +4,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: xilo-proof-1
+  name: xilo-proof-2
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 7200
@@ -71,6 +71,8 @@ spec:
             - name: PATHS
               value: >-
                 /nix/store/gvp2w8jly6l778wsjb01djwql87683rr-nixos-system-unnamed-26.05pre-git
+                /nix/store/rysf1ikhmlflj70y6dd8zh7pzssxpmvs-fleet-roam-runtime
+                /nix/store/pg9bwjlzj2xlnpd8ki0915v4z00xnjg5-fleet-roam-parts
                 /nix/store/nynxb5qi9ndxzf8c1vzixvvg1zfzsyas-nixos-system-unnamed-26.05pre-git
                 /nix/store/hl9v9mablny1yj4ndh8sj6ixpnky3bad-fleet-roam-runtime
                 /nix/store/0sfd65avnmffcy2na48gsv8ayrqx2lcv-fleet-roam-parts
