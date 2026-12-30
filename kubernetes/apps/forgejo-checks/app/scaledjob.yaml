@@ -67,7 +67,7 @@ spec:
               matchLabels: *labels
         initContainers:
           - name: runner
-            image: code.forgejo.org/forgejo/runner:12.13.3
+            image: code.forgejo.org/forgejo/runner:13.3.0
             command: [sh, -c, cp "$(command -v forgejo-runner)" /runner/]
             volumeMounts:
               - {name: runner, mountPath: /runner}
