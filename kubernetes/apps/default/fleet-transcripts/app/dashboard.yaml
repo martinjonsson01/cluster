@@ -44,7 +44,8 @@ data:
                 "uid": "prometheus"
               },
               "expr": "(sum (fleet_pull_requests_total{outcome=\"merged\"}) - ((sum (fleet_pull_requests_total{outcome=\"merged\"} offset 7d)) or sum (fleet_pull_requests_total{outcome=\"merged\"}) * 0))",
-              "legendFormat": "Merged"
+              "legendFormat": "Merged",
+              "instant": true
             },
             {
               "refId": "B",
@@ -53,7 +54,8 @@ data:
                 "uid": "prometheus"
               },
               "expr": "(sum (fleet_pull_phase_seconds_count{phase=\"all\"}) - ((sum (fleet_pull_phase_seconds_count{phase=\"all\"} offset 7d)) or sum (fleet_pull_phase_seconds_count{phase=\"all\"}) * 0))",
-              "legendFormat": "With known phases"
+              "legendFormat": "With known phases",
+              "instant": true
             }
           ],
           "fieldConfig": {
@@ -164,7 +166,8 @@ data:
                 "uid": "prometheus"
               },
               "expr": "time() - max by (source) (fleet_facts_read_timestamp_seconds)",
-              "legendFormat": "{{source}}"
+              "legendFormat": "{{source}}",
+              "instant": true
             }
           ],
           "fieldConfig": {
