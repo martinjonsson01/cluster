@@ -1,13 +1,13 @@
 ---
 # yaml-language-server: $schema=https://kubernetesjsonschema.dev/master/cronjob-batch-v1.json
-# Once a week, the newest backup of Roam's volume is restored and checked, because a backup that can't be read is noticed
-# only when somebody needs it. This one names the backup, and the next one restores it.
+# After each daily backup at 06:23 UTC, the newest one of Roam's volume is restored and checked, because a backup that can't
+# be read is noticed only when somebody needs it. This one names the backup, and roam-restore-check restores it.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: roam-restore-newest
 spec:
-  schedule: 15 7 * * 0
+  schedule: 15 7 * * *
   timeZone: Etc/UTC
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 600
