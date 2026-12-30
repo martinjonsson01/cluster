@@ -1,0 +1,26 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nix-cache-copy
+data:
+  copy.sh: |
+    # Copies paths with all that they need from the cache $OLD to $NEW. KEY checks what comes from the old one.
+    set -eu
+    export NIX_REMOTE=local XILO_URL=$NEW XILO_CACHE_DIR=/tmp/xilo XILO_TOKEN
+    XILO_TOKEN=$(cat "$TOKEN_FILE")
+    failed=
+    for path in $PATHS; do
+      # xilo lists a path only once it has all that the path needs.
+      if nix path-info --option narinfo-cache-negative-ttl 0 --store "$NEW" "$path" > /dev/null 2>&1; then
+        echo "already there $path"
+        continue
+      fi
+      if nix copy --option trusted-public-keys "$KEY" --from "$OLD" "$path" && /tools/xilo push fleet/nix "$path" --quiet; then
+        echo "copied $path"
+      else
+        echo "NOT copied $path"
+        failed=yes
+      fi
+    done
+    [ -z "$failed" ]

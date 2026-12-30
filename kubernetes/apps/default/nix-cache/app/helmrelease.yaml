@@ -12,8 +12,144 @@ spec:
     kind: OCIRepository
     name: app-template
     namespace: flux-system
+  valuesFrom:
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-xilo
+      targetPath: controllers.xilo.containers.app.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-xilo
+      targetPath: controllers.xilo.containers.keep.image.tag
+    - kind: ConfigMap
+      name: fleet-images
+      valuesKey: fleet-xilo
+      targetPath: controllers.copy.initContainers.tools.image.tag
+    # The system of the sandboxes. Without it in the cache, none could start on a new node.
+    - kind: ConfigMap
+      name: fleet-sandbox-system
+      valuesKey: system
+      targetPath: global.system
   values:
     controllers:
+      # Takes the place of all others here once it has what runs.
+      xilo:
+        forceRename: nix-cache-xilo
+        annotations:
+          reloader.stakater.com/auto: "true"
+        # Its database has one writer.
+        strategy: Recreate
+        pod:
+          imagePullSecrets:
+            - name: feed-monitor-registry
+        containers:
+          app:
+            image: &xilo
+              repository: git.${SECRET_DOMAIN}/martin/fleet-xilo
+            args: [serve, --config, /etc/xilo/xilo.yaml]
+            probes:
+              liveness: &xiloProbe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: &xiloPort 5751
+                  timeoutSeconds: 5
+                  failureThreshold: 6
+              readiness: *xiloProbe
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: *xiloPort
+                  periodSeconds: 2
+                  failureThreshold: 150
+            securityContext: &xiloSecurity
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
+          # Names what has to stay although nobody fetches it for a long time.
+          keep:
+            image: *xilo
+            command: [/bin/fleet-cache-keep-named]
+            env:
+              FLEET_CACHE_URL: http://127.0.0.1:5751
+              KEEP: "/nix/store/{{ .Values.global.system }}"
+            securityContext: *xiloSecurity
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                memory: 64Mi
+      # Brings xilo what runs now and can't be built where it is needed.
+      copy:
+        type: cronjob
+        cronjob:
+          schedule: "*/10 * * * *"
+          concurrencyPolicy: Forbid
+          backoffLimit: 0
+          failedJobsHistory: 1
+          successfulJobsHistory: 1
+        pod:
+          imagePullSecrets:
+            - name: feed-monitor-registry
+        initContainers:
+          tools:
+            image: *xilo
+            command: [/bin/cp, /bin/xilo, /tools/xilo]
+            securityContext: *xiloSecurity
+            resources: &small
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 1Gi
+        containers:
+          app:
+            # Its user may write to its Nix store.
+            image:
+              repository: git.${SECRET_DOMAIN}/martin/fleet-roam
+              tag: 9c19574@sha256:8752aceb1030d1f9cd8efe64734e57e7566af7c344f98637a262854799e1e2c6
+            command: [/bin/bash, /scripts/copy.sh]
+            env:
+              HOME: /tmp
+              OLD: http://nix-cache-pods.default.svc.cluster.local:5751
+              NEW: http://nix-cache-xilo.default.svc.cluster.local:5751
+              KEY: nix-cache-1:/t/68g0WnfbhdsGEZ/iftgMchDBAYrMJl5c3UdWdMj8=
+              TOKEN_FILE: /secrets/api-token
+              PATHS: >-
+                /nix/store/{{ .Values.global.system }}
+                /nix/store/nynxb5qi9ndxzf8c1vzixvvg1zfzsyas-nixos-system-unnamed-26.05pre-git
+                /nix/store/hl9v9mablny1yj4ndh8sj6ixpnky3bad-fleet-roam-runtime
+                /nix/store/0sfd65avnmffcy2na48gsv8ayrqx2lcv-fleet-roam-parts
+                /nix/store/ddsvrnb3ivgxsk9f907681xlzwqn2rx5-fleet-roam-cluster
+                /nix/store/3p39axs26d1m4csz3jdfscgj8j5l2ssw-fleet-roam-cluster
+                /nix/store/pabyk8r9wh0pwsbwypbkfvl9y8vqcsig-fleet-roam-runtime
+                /nix/store/swa9dnn10c8zmzqcv9q2pc3rqnv3dhl4-fleet-roam-parts
+                /nix/store/8fdjcnmd9ipkf48wdwz7qi37nln8460x-xilo-0-unstable-2026-12-28
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+                ephemeral-storage: 12Gi
+              limits:
+                memory: 2Gi
+                ephemeral-storage: 25Gi
       niks3:
         annotations:
           reloader.stakater.com/auto: "true"
@@ -176,6 +312,11 @@ spec:
         fsGroup: 2000
         fsGroupChangePolicy: OnRootMismatch
     service:
+      xilo:
+        controller: xilo
+        ports:
+          http:
+            port: 5751
       niks3:
         controller: niks3
         ports:
@@ -265,6 +406,14 @@ spec:
             app:
               - path: /secrets
                 readOnly: true
+          xilo:
+            app:
+              - path: /secrets
+                readOnly: true
+          copy:
+            app:
+              - path: /secrets
+                readOnly: true
           gc:
             app:
               - path: /secrets/api-token
@@ -307,12 +456,52 @@ spec:
             app:
               - path: /kubernetes
                 readOnly: true
+          xilo:
+            app:
+              - path: /kubernetes
+                readOnly: true
       data:
         existingClaim: nix-cache
         advancedMounts:
           garage:
             app:
               - path: /data
+      xilo:
+        existingClaim: nix-cache-xilo
+        advancedMounts:
+          xilo:
+            app:
+              - path: /data
+      xilo-config:
+        type: configMap
+        name: nix-cache-xilo
+        advancedMounts:
+          xilo:
+            app:
+              - path: /etc/xilo
+                readOnly: true
+      copy-script:
+        type: configMap
+        name: nix-cache-copy
+        advancedMounts:
+          copy:
+            app:
+              - path: /scripts
+                readOnly: true
+      copy-tools:
+        type: emptyDir
+        advancedMounts:
+          copy:
+            tools: &tools
+              - path: /tools
+            app: *tools
+      xilo-tmp:
+        type: emptyDir
+        advancedMounts:
+          xilo:
+            app: &tmp
+              - path: /tmp
+            keep: *tmp
       meta:
         existingClaim: nix-cache-garage-db
         advancedMounts:

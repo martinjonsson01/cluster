@@ -26,3 +26,6 @@ spec:
       namespace: flux-system
     - name: cnpg
       namespace: flux-system
+    # The tag of the image of xilo.
+    - name: fleet-images
+      namespace: flux-system

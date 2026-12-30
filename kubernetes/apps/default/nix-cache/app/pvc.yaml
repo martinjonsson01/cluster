@@ -28,3 +28,19 @@ spec:
     requests:
       storage: 2Gi
   storageClassName: openebs-hostpath
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nix-cache-xilo
+  labels:
+    # Longhorn backs up each volume that has no label of a job or group. No job
+    # has the group no-backup, and everything here can be built again.
+    recurring-job.longhorn.io/source: enabled
+    recurring-job-group.longhorn.io/no-backup: enabled
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 200Gi
+  storageClassName: longhorn-cache

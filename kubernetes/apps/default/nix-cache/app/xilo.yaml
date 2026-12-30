@@ -1,0 +1,32 @@
+---
+# The settings of xilo. They are not among the values of the chart, because that restarts all its pods for each change of one.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nix-cache-xilo
+data:
+  xilo.yaml: |
+    listen: ":5751"
+    base_url: https://nix-cache.${SECRET_DOMAIN}
+    data_dir: /data
+    logging: quiet
+    # What was used last stays. The volume has 200 GiB, and the rest is for what arrives between two cleanups.
+    # No gc.retention: a cleanup by age would not keep what a path needs.
+    limits: {total: 150GiB}
+    gc: {interval: 10m, min_free: "15%"}
+    declared:
+      cache: fleet/nix
+      signing_key_file: /secrets/signing-key
+      push_token_file: /secrets/api-token
+      # Fleet's jobs and checks may upload, with a token that Kubernetes makes for their pod and that is good
+      # for nothing else.
+      kubernetes:
+        jwks_url: https://kubernetes.default.svc/openid/v1/jwks
+        ca_file: /kubernetes/ca.crt
+        bearer_token_file: /kubernetes/token
+        audience: nix-cache
+        subjects:
+          - system:serviceaccount:fleet-jobs:default
+          - system:serviceaccount:forgejo-checks:default
+          - system:serviceaccount:fleet-sandboxes:default
+          - system:serviceaccount:fleet-work:default
