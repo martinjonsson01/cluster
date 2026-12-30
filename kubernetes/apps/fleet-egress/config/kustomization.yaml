@@ -7,5 +7,6 @@ resources:
   - ../../default/feed-monitor/app/registry-secret.sops.yaml
   - ./secret.sops.yaml
   - ./forgejo.sops.yaml
+  - ./gateway.sops.yaml
   - ./configmap.yaml
   - ./networkpolicy.yaml

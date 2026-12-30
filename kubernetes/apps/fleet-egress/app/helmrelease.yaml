@@ -61,22 +61,22 @@ spec:
               limits:
                 cpu: "2"
                 memory: 2Gi
-          # The way to the git gateway of the host that is awake. The login for the GitLab stays there.
+          # The git gateway. Its login for the GitLab could push, so only this container may read it, and the gateway passes on
+          # nothing but reads there.
           gateway:
             image:
               repository: git.${SECRET_DOMAIN}/martin/fleet-egress
-            command: [/bin/fleet-gateway-forward]
+            command: [/bin/fleet-gateway-serve]
             env:
-              # Femto, and Idea through the Tailscale pod, as in the ConfigMap fleetd-ssh.
-              FLEET_GATEWAYS: 192.168.0.226:22 tailscale.network.svc.cluster.local:2222
+              FLEET_GATEWAY_FILES: /gateway
             probes:
-              # Each one would open a connection to a host.
-              liveness:
-                enabled: false
-              readiness:
-                enabled: false
-              startup:
-                enabled: false
+              liveness: &gateway-probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8791
+              readiness: *gateway-probe
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -85,10 +85,11 @@ spec:
             resources:
               requests:
                 cpu: 10m
-                memory: 16Mi
+                memory: 64Mi
               limits:
                 cpu: "1"
-                memory: 256Mi
+                # Each clone takes about 9 MiB, and past the limit all of them would end at once. 40 took 346 MiB.
+                memory: 1Gi
     defaultPodOptions:
       imagePullSecrets:
         # Reads every package of the same Forgejo account.
@@ -109,8 +110,16 @@ spec:
             port: *port
           gateway:
             port: 8791
-    # The container gateway gets none of these.
+    # Each container gets only its own logins.
     persistence:
+      gateway:
+        type: secret
+        name: fleet-gateway
+        defaultMode: 0440
+        advancedMounts:
+          fleet-egress:
+            gateway:
+              - path: /gateway
       config:
         type: configMap
         name: fleet-egress
@@ -157,4 +166,12 @@ spec:
         advancedMounts:
           fleet-egress:
             app:
+              - path: /tmp
+      gateway-tmp:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 16Mi
+        advancedMounts:
+          fleet-egress:
+            gateway:
               - path: /tmp
