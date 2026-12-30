@@ -1,13 +1,14 @@
 ---
 # yaml-language-server: $schema=https://kubernetesjsonschema.dev/master/job-batch-v1.json
-# Tells in its log whether GitHub's SSH servers answer from this namespace. It signs in nowhere. To be removed once it has run.
+# Tells in its log how far ssh gets with GitHub from this namespace. It has no key, so GitHub refuses the login at the end.
+# To be removed once it has run.
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: check-github
+  name: check-github-ssh
 spec:
   backoffLimit: 0
-  activeDeadlineSeconds: 240
+  activeDeadlineSeconds: 180
   template:
     spec:
       restartPolicy: Never
@@ -20,24 +21,19 @@ spec:
           type: RuntimeDefault
       containers:
         - name: check
-          image: docker.io/curlimages/curl:8.11.0
+          image: docker.io/alpine/git:2.47.2
           command:
             - sh
             - -c
             - |
-              start=$(date +%s)
-              # Says apart whether a connection was made and whether the greeting came. The client greets too, in case the
-              # server waits for that.
+              echo "github.com,[ssh.github.com]:443 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > /tmp/known
               try() {
-                { printf 'SSH-2.0-check\r\n'; sleep 6; } |
-                  curl -sN -m 5 -o /tmp/said -w '%{time_namelookup} %{time_connect} %{remote_ip}' "telnet://$1:$2" > /tmp/times 2>/dev/null
-                code=$?
-                read -r lookup connect address < /tmp/times
-                if [ "$(head -c 4 /tmp/said 2>/dev/null)" = SSH- ]; then greeting=yes; else greeting=no; fi
-                echo "after $(($(date +%s) - start)) s: $1 port $2: name $lookup s, connected $connect s to $address, greeting $greeting, exit code $code"
-                rm -f /tmp/said
+                echo "== $1 port $2"
+                timeout 15 ssh -F /dev/null -v -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/tmp/known \
+                  -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=10 -p "$2" "git@$1" < /dev/null 2>&1 |
+                  grep -E "Connection established|remote software version|is known and matches|Permission denied|timed out|refused|closed|reset|failed"
               }
-              for n in 1 2 3 4 5 6; do
+              for n in 1 2 3; do
                 try github.com 22
                 try ssh.github.com 443
                 sleep 5
