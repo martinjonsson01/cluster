@@ -37,9 +37,11 @@ spec:
               TS_KUBE_SECRET: &state tailscale-dns-state
               TS_AUTH_ONCE: "true"
               TS_ENABLE_HEALTH_CHECK: "true"
+            # Made by hand, because it is good for one login only. A secret shared
+            # with the node tailscale would restart that one with each new key.
             envFrom:
               - secretRef:
-                  name: tailscale-secret
+                  name: tailscale-dns-auth
             probes:
               liveness:
                 enabled: false
