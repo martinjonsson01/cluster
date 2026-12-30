@@ -50,6 +50,17 @@ spec:
               # KiB per second, and this one is more than the disk reads. 0 stops the copying, see README.md of the Fleet repository.
               - --small-copy
               - "10000000"
+              # Gathers facts about sessions, jobs and pull requests in /data/facts.sqlite.
+              - --fleetd
+              - http://fleetd.default.svc.cluster.local:8791
+              - --forgejo
+              - http://forgejo-http.default.svc.cluster.local:3000
+              - --forgejo-token
+              - /forgejo/token
+              - --repository
+              - martin/fleet
+              - --repository
+              - fleet/dotfiles
             env:
               TZ: Europe/Stockholm
             probes:
@@ -71,7 +82,7 @@ spec:
                 cpu: 10m
                 memory: 64Mi
               limits:
-                memory: 1536Mi
+                memory: 2Gi
     defaultPodOptions:
       imagePullSecrets:
         # Reads every package of the same Forgejo account.
@@ -115,6 +126,14 @@ spec:
         globalMounts:
           - path: /ssh/key
             subPath: key
+      # The login that Roam has for Fleet's repository.
+      forgejo:
+        type: secret
+        name: fleet-roam-secret
+        defaultMode: 0440
+        globalMounts:
+          - path: /forgejo/token
+            subPath: token
       tmp:
         type: emptyDir
         globalMounts:

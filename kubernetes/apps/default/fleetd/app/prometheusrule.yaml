@@ -122,6 +122,14 @@ spec:
             severity: warning
           annotations:
             summary: Prometheus gets no numbers from the archive that fleet-search asks.
+        - alert: FleetFactsOld
+          # fleetd lists only the newest finished jobs, and nothing can bring back the times of the others.
+          expr: time() - fleet_facts_read_timestamp_seconds > 7200
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: The facts about sessions, jobs and pull requests miss the newest {{ $labels.source }}. The log of fleet-transcripts says why.
     # Only for Grafana, because no route sends warnings by mail.
     - name: fleet-update
       rules:

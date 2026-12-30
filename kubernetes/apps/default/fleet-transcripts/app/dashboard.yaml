@@ -1,0 +1,224 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kubernetes
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fleet-agents-dashboard
+  labels:
+    grafana_dashboard: "1"
+  annotations:
+    grafana_folder: fleet
+data:
+  fleet-agents.json: |
+    {
+      "title": "Agents",
+      "uid": "fleet-agents",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "5m",
+      "time": {
+        "from": "now-7d",
+        "to": "now"
+      },
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Pull requests merged in 7 days",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 5,
+            "w": 8,
+            "x": 0,
+            "y": 0
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(increase(fleet_pull_requests_total{outcome=\"merged\"}[7d]))",
+              "legendFormat": "Merged"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(increase(fleet_pull_phase_seconds_count{phase=\"all\",exact=\"yes\"}[7d]))",
+              "legendFormat": "With known phases"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "decimals": 0,
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "text"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name",
+            "colorMode": "value",
+            "graphMode": "none"
+          },
+          "description": "Only a pull request whose session is known has phases."
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "Time from the begin of the work to the merge, over 7 days",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 9,
+            "w": 16,
+            "x": 8,
+            "y": 0
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.5, sum by (le) (increase(fleet_pull_phase_seconds_bucket{phase=\"all\",exact=\"yes\"}[7d])))",
+              "legendFormat": "Half took at most"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.9, sum by (le) (increase(fleet_pull_phase_seconds_bucket{phase=\"all\",exact=\"yes\"}[7d])))",
+              "legendFormat": "Nine in ten took at most"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "min": 0
+            },
+            "overrides": []
+          },
+          "description": "Estimated from a histogram. fleet-search --facts has the exact times."
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "Where the time goes: mean per merged pull request, over 7 days",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 24,
+            "x": 0,
+            "y": 9
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (phase) (increase(fleet_pull_phase_seconds_sum{phase!=\"all\",exact=\"yes\"}[7d])) / scalar(sum(increase(fleet_pull_phase_seconds_count{phase=\"all\",exact=\"yes\"}[7d])))",
+              "legendFormat": "{{phase}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "min": 0,
+              "custom": {
+                "stacking": {
+                  "mode": "normal"
+                },
+                "fillOpacity": 60,
+                "lineWidth": 0
+              }
+            },
+            "overrides": []
+          },
+          "description": "queue: waits for its merge. working: its agents do something. testing: a job runs. machine: a job waits for a machine. review: open, and nothing else happens. idle: the same before it was opened."
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "Age of the facts",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 8,
+            "x": 0,
+            "y": 5
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "time() - fleet_facts_read_timestamp_seconds",
+              "legendFormat": "{{source}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "text",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 3600
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "textMode": "value_and_name",
+            "colorMode": "value",
+            "graphMode": "none"
+          }
+        }
+      ]
+    }
