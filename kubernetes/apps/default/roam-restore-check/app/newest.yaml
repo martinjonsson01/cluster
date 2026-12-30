@@ -1,12 +1,15 @@
 ---
 # yaml-language-server: $schema=https://kubernetesjsonschema.dev/master/cronjob-batch-v1.json
-# After each daily backup at 06:23 UTC, the newest one of Roam's volume is restored and checked, because a backup that can't
-# be read is noticed only when somebody needs it. This one starts roam-restore-check, which restores it.
+# Restores the newest backup of Roam's volume into a temporary one and checks it. It runs only by hand, because only a change
+# of Roam's storage or of our backup could break backups without a sign, and not the passing of a day:
+#   kubectl create job -n default roam-restore-newest-by-hand --from=cronjob/roam-restore-newest
+# That starts roam-restore-check, whose log has the result. Run it while all volumes are healthy, and at most once a day.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: roam-restore-newest
 spec:
+  suspend: true
   schedule: 15 7 * * *
   timeZone: Etc/UTC
   concurrencyPolicy: Forbid
@@ -17,6 +20,7 @@ spec:
     spec:
       backoffLimit: 2
       activeDeadlineSeconds: 600
+      ttlSecondsAfterFinished: 600
       template:
         spec:
           restartPolicy: Never
