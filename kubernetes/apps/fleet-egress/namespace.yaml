@@ -1,6 +1,5 @@
 ---
-# The egress proxy of Fleet has logins that jobs must not read. fleetd can open a shell in every pod of fleet-jobs, so the
-# proxy is not there.
+# The egress proxy of Fleet has logins that jobs must not read, so it is in no namespace where they run.
 apiVersion: v1
 kind: Namespace
 metadata:

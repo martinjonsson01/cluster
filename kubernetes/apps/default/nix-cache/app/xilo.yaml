@@ -26,7 +26,6 @@ data:
         bearer_token_file: /kubernetes/token
         audience: nix-cache
         subjects:
-          - system:serviceaccount:fleet-jobs:default
           - system:serviceaccount:forgejo-checks:default
           - system:serviceaccount:fleet-sandboxes:default
           - system:serviceaccount:fleet-work:default
