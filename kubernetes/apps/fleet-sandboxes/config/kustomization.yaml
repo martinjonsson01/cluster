@@ -6,7 +6,7 @@ resources:
   # The login for the registry, which has to be in the namespace of the pods.
   - ../../default/feed-monitor/app/registry-secret.sops.yaml
   # The key for the git gateways, which can only read.
-  - ../../fleet-jobs/app/git.sops.yaml
+  - ../../fleet-work/config/git.sops.yaml
   - ./rbac.yaml
   - ./quota.yaml
   - ./networkpolicy.yaml
