@@ -3,8 +3,6 @@ autoDirectNodeRoutes: true
 bpf:
   masquerade: false # Required for Talos `.machine.features.hostDNS.forwardKubeDNSToHost`
 cgroup:
-  automount:
-    enabled: false
   hostRoot: /sys/fs/cgroup
 cluster:
   id: 1
