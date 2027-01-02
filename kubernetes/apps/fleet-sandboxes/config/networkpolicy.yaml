@@ -172,6 +172,15 @@ spec:
               protocol: TCP
             - port: "8794"
               protocol: TCP
+    # Roam's page shows the titles of merge requests on GitLab.
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: fleet-roam
+      toPorts:
+        - ports:
+            - port: "8803"
+              protocol: TCP
   egress:
     # The merge requests on GitLab. The proxy blocks it for sandboxes, so the one container with the login asks by itself.
     - toCIDRSet:
