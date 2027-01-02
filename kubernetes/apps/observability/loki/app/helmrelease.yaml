@@ -87,6 +87,3 @@ spec:
       rules:
         searchNamespace: ALL
         folder: /var/loki/rules/fake
-      volumeMounts:
-        - mountPath: /var/loki
-          name: storage
