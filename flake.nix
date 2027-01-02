@@ -12,6 +12,12 @@
     system = "x86_64-linux";
     pkgs = import nixpkgs {inherit system;};
   in {
+    packages.${system}.check-helm-values = pkgs.writeShellApplication {
+      name = "check-helm-values";
+      runtimeInputs = [pkgs.kubernetes-helm (pkgs.python3.withPackages (python: [python.pyyaml]))];
+      text = ''python3 ${./scripts/check-helm-values.py} "$@"'';
+    };
+
     devShells.${system}.default = pkgs.mkShellNoCC {
       packages = with pkgs; [
         pre-commit # Framework for managing and maintaining multi-language pre-commit hooks

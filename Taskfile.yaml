@@ -24,8 +24,9 @@ tasks:
   default: task --list
 
   validate:
-    desc: Validate Kubernetes manifests with kubeconform
+    desc: Validate Kubernetes manifests with kubeconform, and the values of Helm charts
     cmds:
+      - task: kubernetes:check-helm-values
       - task: kubernetes:kubeconform
       - echo "=== Done validating YAML ==="
       - '{{if eq .HOME_SOPS_AGE_KEY_FILE_EXISTS "true"}}echo "WARNING: SOPS Age key found in home directory, this may cause conflicts."{{end}}'

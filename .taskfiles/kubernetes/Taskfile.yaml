@@ -42,6 +42,11 @@ tasks:
       - msg: Missing kubeconform script
         sh: test -f {{.KUBECONFORM_SCRIPT}}
 
+  check-helm-values:
+    desc: Find values of HelmReleases that their chart doesn't know
+    dir: '{{.ROOT_DIR}}'
+    cmd: nix run .#check-helm-values -- {{.KUBERNETES_DIR}}
+
   resources:
     desc: Gather common resources in your cluster, useful when asking for support
     cmds:
