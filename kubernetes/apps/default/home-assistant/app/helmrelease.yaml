@@ -121,7 +121,6 @@ spec:
               readOnlyRootFilesystem: false
               runAsUser: 0
               runAsGroup: 0
-              fsGroup: 0
             resources:
               requests:
                 cpu: 10m
