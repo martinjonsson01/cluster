@@ -20,7 +20,7 @@ spec:
           app:
             image:
               repository: ghcr.io/squat/generic-device-plugin
-              tag: latest@sha256:c4e3a24a5f20449e027b9de2c3cee790169ab42220818315f5f8ee9830788981
+              tag: latest@sha256:3be9376c0f4b39944cd90a4945c247ee00a963d346eecdf3a0e7e0830372feba
             args:
               - --log-level=info
               - --config=/config/config.yaml
