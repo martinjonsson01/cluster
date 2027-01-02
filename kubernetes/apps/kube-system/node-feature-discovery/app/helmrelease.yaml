@@ -21,7 +21,6 @@ spec:
 
   values:
     master:
-      priorityClassName: system-cluster-critical
       replicaCount: 1
     worker:
       priorityClassName: system-cluster-critical
