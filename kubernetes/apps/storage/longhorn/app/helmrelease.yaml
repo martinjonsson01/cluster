@@ -40,7 +40,7 @@ spec:
       defaultLonghornStaticStorageClass: longhorn
       nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
       concurrentAutomaticEngineUpgradePerNodeLimit: "3"
-      orphanAutoDeletion: true
+      orphanResourceAutoDeletion: replica-data
       # Otherwise a volume without a pod at the time of the backup gets none. A pod
       # that wants such a volume elsewhere interrupts its backup.
       allowRecurringJobWhileVolumeDetached: true
