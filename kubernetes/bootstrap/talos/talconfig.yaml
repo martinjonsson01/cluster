@@ -156,3 +156,4 @@ controlPlane:
 worker:
   patches:
     - "@./patches/worker/kubelet-image.yaml"
+    - "@./patches/worker/kubelet-image-gc.yaml"

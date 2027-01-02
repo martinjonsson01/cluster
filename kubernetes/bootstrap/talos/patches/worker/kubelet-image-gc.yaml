@@ -1,0 +1,8 @@
+# By default, unused images go only when the disk is 85 % full, and there the kubelet also starts to evict pods.
+machine:
+  kubelet:
+    extraConfig:
+      # A week, so that images of weekly jobs stay.
+      imageMaximumGCAge: 168h0m0s
+      imageGCHighThresholdPercent: 70
+      imageGCLowThresholdPercent: 60
