@@ -21,7 +21,7 @@ spec:
           app:
             image:
               repository: flungo/avahi
-              tag: latest@sha256:c12a6027d2f85a3461a9365997b218ccab55e4dde1e435541034ed1bc401ec78
+              tag: latest@sha256:43b677cee4550427847652ae2234871084dd62b839b640be32d41cf6d64a9833
             env:
               REFLECTOR_ENABLE_REFLECTOR: "yes"
             resources:
