@@ -114,3 +114,11 @@ spec:
           annotations:
             description: The Longhorn volume {{$labels.volume}} of the claim {{$labels.pvc}} has had no new backup for two days, so a deletion of it can't be undone.
             summary: A Longhorn volume has no recent backup.
+        - alert: LonghornOrphanNotDeleted
+          expr: count by (node, type) (time() - longhorn_orphan_created > 86400)
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            description: Node {{$labels.node}} has {{$value}} orphans of type {{$labels.type}} that Longhorn has not deleted for more than a day. Check its setting orphan-resource-auto-deletion.
+            summary: Longhorn doesn't delete its orphans.

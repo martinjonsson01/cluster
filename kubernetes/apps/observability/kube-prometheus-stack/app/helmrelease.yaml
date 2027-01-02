@@ -116,8 +116,12 @@ spec:
           - apiGroups: [source.toolkit.fluxcd.io]
             resources: [gitrepositories, ocirepositories]
             verbs: [list, watch]
-      # The Flux controllers report no state of their own resources. Each kind
-      # needs its own help text, or kube-state-metrics exposes only one of them.
+          - apiGroups: [longhorn.io]
+            resources: [orphans]
+            verbs: [list, watch]
+      # The Flux controllers report no state of their own resources, and Longhorn
+      # none of its orphans. Kinds that share a metric each need their own help
+      # text, or kube-state-metrics exposes only one of them.
       customResourceState:
         enabled: true
         config:
@@ -192,6 +196,22 @@ spec:
                     exported_namespace: [metadata, namespace]
                     ready: [status, conditions, "[type=Ready]", status]
                     suspended: [spec, suspend]
+            - groupVersionKind:
+                group: longhorn.io
+                version: v1beta2
+                kind: Orphan
+              metricNamePrefix: longhorn
+              metrics:
+                - name: orphan_created
+                  help: When Longhorn found the orphan, as a Unix timestamp.
+                  each:
+                    type: Gauge
+                    gauge:
+                      path: [metadata, creationTimestamp]
+                  labelsFromPath:
+                    orphan: [metadata, name]
+                    node: [spec, nodeID]
+                    type: [spec, orphanType]
       metricLabelsAllowlist:
         - pods=[*]
         - deployments=[*]
